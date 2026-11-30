@@ -1,0 +1,37 @@
+# Deny by default: only what is listed here can be staged, so an export, a
+# workbook or any other file with personal data can't reach git by accident.
+/*
+!/.gitignore
+!/.env.example
+!/README.md
+!/frontend/
+
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Vercel local state
+.vercel/
+
+# Data never belongs in the code folders either
+*.csv
+*.db
+*.sqlite
+*.xlsx
+*.pdf
+
+# Misc
+.DS_Store
+Thumbs.db
+*.pem
+npm-debug.log*

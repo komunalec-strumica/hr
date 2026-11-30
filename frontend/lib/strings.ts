@@ -1,0 +1,231 @@
+// Every label in the app, Macedonian first and English in parallel. Shared by
+// server and client components. Keys are read with translate() or useT().
+
+export type Lang = "mk" | "en"
+
+export const LANG_COOKIE = "hr-lang"
+
+export const STRINGS = {
+  mk: {
+    "app": {
+      "title": "Човечки ресурси",
+      "company": "ЈПКД Комуналец Струмица",
+      "logout": "Одјава",
+      "switchLang": "English",
+      "noAccess": "Немате пристап до оваа апликација. Пристап дава управата.",
+      "loading": "Вчитување..."
+    },
+    "attendance": {
+      "title": "Работно време",
+      "source": "Од Infogater",
+      "dataUntil": "податоци до {{when}}",
+      "noData": "нема увезени податоци",
+      "indicative": "Часовите се индикативни, не за плата.",
+      "loadError": "Податоците не се вчитаа: {{error}}",
+      "tabs": {
+        "day": "Ден",
+        "month": "Месец",
+        "flags": "Означени денови"
+      },
+      "prevDay": "Претходен ден",
+      "nextDay": "Следен ден",
+      "lastDay": "Последен ден",
+      "prevMonth": "Претходен месец",
+      "nextMonth": "Следен месец",
+      "allDepartments": "Сите оддели",
+      "noDepartment": "Без оддел",
+      "searchName": "Барај по име...",
+      "present": "Присутни",
+      "stillIn": "во работа",
+      "noOut": "Без излез",
+      "absent": "Без отчитување",
+      "absentHint": "Отчитувале во последните 30 дена, а овој ден не.",
+      "absentUntil": "до {{time}}",
+      "employee": "Вработен",
+      "department": "Оддел",
+      "in": "Влез",
+      "out": "Излез",
+      "hours": "Часови",
+      "location": "Локација",
+      "status": "Статус",
+      "swipes": "Отчитувања",
+      "date": "Датум",
+      "days": "Денови",
+      "daysHint": "Денови со барем едно отчитување",
+      "worked": "Часови",
+      "overtime": "Прекувремено",
+      "night": "Ноќни",
+      "weekend": "Викенд",
+      "holiday": "Празник",
+      "missingDays": "Без излез",
+      "noSwipeDays": "Без отчитување",
+      "noSwipeHint": "Работни денови без ниту едно отчитување, до денот пред увозот",
+      "export": "Преземи Excel",
+      "empty": "Нема отчитувања за овој ден.",
+      "emptyMonth": "Нема отчитувања за овој месец.",
+      "noFlags": "Нема означени денови за овој месец.",
+      "flags": {
+        "missing": "Недостасува отчитување",
+        "too_long": "Пар подолг од {{h}} ч, не е броен",
+        "unknown_code": "Непознат код"
+      },
+      "allFlags": "Сите проблеми",
+      "shift": "Смена",
+      "persNo": "Лич. бр.",
+      "removed": "Избришан во Infogater",
+      "monthHint": "Часовите се само од парови влез–излез. Ден со само влез се брои во денови, без часови.",
+      "notFound": "Вработениот не е најден.",
+      "back": "Назад",
+      "weekdays": [
+        "Нед",
+        "Пон",
+        "Вто",
+        "Сре",
+        "Чет",
+        "Пет",
+        "Саб"
+      ],
+      "months": [
+        "Јануари",
+        "Февруари",
+        "Март",
+        "Април",
+        "Мај",
+        "Јуни",
+        "Јули",
+        "Август",
+        "Септември",
+        "Октомври",
+        "Ноември",
+        "Декември"
+      ],
+      "people": "{{count}} вработени",
+      "loading": "Се пресметува...",
+      "rounded": "заокружено",
+      "officialExit": "службен излез",
+      "exportFailed": "Преземањето не успеа: {{error}}"
+    }
+  },
+  en: {
+    "app": {
+      "title": "Human resources",
+      "company": "Komunalec Strumica",
+      "logout": "Sign out",
+      "switchLang": "Македонски",
+      "noAccess": "You don't have access to this application. Management grants access.",
+      "loading": "Loading..."
+    },
+    "attendance": {
+      "title": "Working time",
+      "source": "From Infogater",
+      "dataUntil": "data up to {{when}}",
+      "noData": "no data imported",
+      "indicative": "Hours are indicative, not for payroll.",
+      "loadError": "The data didn't load: {{error}}",
+      "tabs": {
+        "day": "Day",
+        "month": "Month",
+        "flags": "Flagged days"
+      },
+      "prevDay": "Previous day",
+      "nextDay": "Next day",
+      "lastDay": "Latest day",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "allDepartments": "All departments",
+      "noDepartment": "No department",
+      "searchName": "Search by name...",
+      "present": "Present",
+      "stillIn": "at work",
+      "noOut": "No exit",
+      "absent": "No swipe",
+      "absentHint": "Swiped in the last 30 days, but not on this day.",
+      "absentUntil": "until {{time}}",
+      "employee": "Employee",
+      "department": "Department",
+      "in": "In",
+      "out": "Out",
+      "hours": "Hours",
+      "location": "Location",
+      "status": "Status",
+      "swipes": "Swipes",
+      "date": "Date",
+      "days": "Days",
+      "daysHint": "Days with at least one swipe",
+      "worked": "Hours",
+      "overtime": "Overtime",
+      "night": "Night",
+      "weekend": "Weekend",
+      "holiday": "Holiday",
+      "missingDays": "No exit",
+      "noSwipeDays": "No swipe",
+      "noSwipeHint": "Workdays with no swipe at all, up to the day before the import",
+      "export": "Download Excel",
+      "empty": "No swipes on this day.",
+      "emptyMonth": "No swipes in this month.",
+      "noFlags": "No flagged days in this month.",
+      "flags": {
+        "missing": "Missing swipe",
+        "too_long": "Pair longer than {{h}} h, not counted",
+        "unknown_code": "Unknown code"
+      },
+      "allFlags": "All problems",
+      "shift": "Shift",
+      "persNo": "Pers. no.",
+      "removed": "Deleted in Infogater",
+      "monthHint": "Hours come only from in–out pairs. A day with only an arrival counts as a day, with no hours.",
+      "notFound": "Employee not found.",
+      "back": "Back",
+      "weekdays": [
+        "Sun",
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat"
+      ],
+      "months": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
+      ],
+      "people": "{{count}} employees",
+      "loading": "Calculating...",
+      "rounded": "rounded",
+      "officialExit": "official exit",
+      "exportFailed": "The download failed: {{error}}"
+    }
+  },
+} as const
+
+function lookup(lang: Lang, key: string): unknown {
+  let node: unknown = STRINGS[lang]
+  for (const part of key.split(".")) {
+    if (node && typeof node === "object" && part in node) node = (node as Record<string, unknown>)[part]
+    else return undefined
+  }
+  return node
+}
+
+/** A label, with {{name}} filled from vars. Falls back to Macedonian, then to the key. */
+export function translate(lang: Lang, key: string, vars?: Record<string, string | number>): string {
+  const raw = lookup(lang, key) ?? lookup("mk", key)
+  if (typeof raw !== "string") return key
+  return vars ? raw.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : raw
+}
+
+/** A list label, such as weekday names. */
+export function translateList(lang: Lang, key: string): string[] {
+  const raw = lookup(lang, key) ?? lookup("mk", key)
+  return Array.isArray(raw) ? (raw as string[]) : []
+}

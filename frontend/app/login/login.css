@@ -1,0 +1,101 @@
+:root {
+  --brand: #093558;
+  --card: #ffffff;
+  --ink: #14202b;
+  --muted: #5b6b79;
+  --line: #cfd8e0;
+  --field: #ffffff;
+  --error: #a32020;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --card: #14202b;
+    --ink: #e8eef3;
+    --muted: #9fb0be;
+    --line: #34475a;
+    --field: #1b2a38;
+    --error: #ff9c9c;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--brand);
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+.login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.login-brand img { border-radius: 8px; flex: none; }
+.login-brand h1 { margin: 0; font-size: 20px; line-height: 1.25; }
+.login-brand p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
+
+.login form { display: flex; flex-direction: column; }
+.login label { font-size: 13.5px; font-weight: 600; margin-bottom: 5px; }
+
+.login input[type="text"],
+.login input[type="password"] {
+  font: inherit;
+  color: inherit;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  margin-bottom: 15px;
+}
+
+.login input:focus-visible { outline: 2px solid #3d8bcd; outline-offset: 1px; }
+
+.login-error { margin: 0 0 14px; color: var(--error); font-size: 13.5px; }
+.login-note { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+
+.login button {
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--brand);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.login button:hover { background: #0c4570; }
+
+@media (prefers-color-scheme: dark) {
+  .login button { border-color: #3d6c94; }
+}
+
+.login-lang {
+  display: block;
+  margin-top: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
