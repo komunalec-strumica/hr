@@ -25,7 +25,8 @@ export const STRINGS = {
       "tabs": {
         "day": "Ден",
         "month": "Месец",
-        "flags": "Означени денови"
+        "flags": "Означени денови",
+        "changes": "Промени"
       },
       "prevDay": "Претходен ден",
       "nextDay": "Следен ден",
@@ -103,7 +104,29 @@ export const STRINGS = {
       "loading": "Се пресметува...",
       "rounded": "заокружено",
       "officialExit": "службен излез",
-      "exportFailed": "Преземањето не успеа: {{error}}"
+      "exportFailed": "Преземањето не успеа: {{error}}",
+      "changes": {
+        "hint": "Отчитувања што некој ги изменил или избришал во Infogater, со вредноста пред и по промената. Секоја ноќ синхронизацијата ги споредува сите отчитувања со Infogater; датумот е кога промената е пронајдена, не кога е направена.",
+        "empty": "Нема пронајдени промени во овој месец.",
+        "all": "Сите промени",
+        "found": "Пронајдено",
+        "swipe": "Отчитување",
+        "change": "Промена",
+        "kind": {
+          "changed": "Изменето",
+          "deleted": "Избришано во Infogater",
+          "restored": "Вратено во Infogater"
+        },
+        "field": {
+          "employee_id": "Вработен",
+          "swiped_at": "Време",
+          "code": "Код",
+          "reader_id": "Локација",
+          "card_no": "Картичка",
+          "note": "Забелешка",
+          "link_id": "LinkID"
+        }
+      }
     }
   },
   en: {
@@ -125,7 +148,8 @@ export const STRINGS = {
       "tabs": {
         "day": "Day",
         "month": "Month",
-        "flags": "Flagged days"
+        "flags": "Flagged days",
+        "changes": "Changes"
       },
       "prevDay": "Previous day",
       "nextDay": "Next day",
@@ -203,7 +227,29 @@ export const STRINGS = {
       "loading": "Calculating...",
       "rounded": "rounded",
       "officialExit": "official exit",
-      "exportFailed": "The download failed: {{error}}"
+      "exportFailed": "The download failed: {{error}}",
+      "changes": {
+        "hint": "Swipes someone edited or deleted in Infogater, with the value before and after the change. Every night the sync compares all swipes with Infogater; the date is when the change was found, not when it was made.",
+        "empty": "No changes found in this month.",
+        "all": "All changes",
+        "found": "Found",
+        "swipe": "Swipe",
+        "change": "Change",
+        "kind": {
+          "changed": "Edited",
+          "deleted": "Deleted in Infogater",
+          "restored": "Restored in Infogater"
+        },
+        "field": {
+          "employee_id": "Employee",
+          "swiped_at": "Time",
+          "code": "Code",
+          "reader_id": "Location",
+          "card_no": "Card",
+          "note": "Note",
+          "link_id": "LinkID"
+        }
+      }
     }
   },
 } as const

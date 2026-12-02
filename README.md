@@ -13,8 +13,8 @@ The plan, the source tables, the calculation rules and the import live in the pa
 - **Access:** a System login alone opens nothing. Only people on `infogater.viewers` get in, and every other System user is signed straight back out. `app/attendance/layout.tsx` checks again on every page, for anyone removed since they signed in.
 - **Session:** its own host-only, httpOnly cookie (`hr-auth`), separate from the parent-domain cookie Map uses. Signing in to Map doesn't sign you in here, and the session is never sent to other Komunalec sites.
 - **Enforcement:** the site reads with the signed-in person's own token and holds no service role key. The database decides what each token can read: RLS on every table, and swipes only through `infogater.swipes_between()`, which checks the list.
-- **Audit:** every read of swipes, and every Excel download, writes a row to `infogater.access_log` (who, when, what range). Viewers can read the log.
-- **Data flow:** the pages call the app's own routes under `/api/attendance/` (`reference`, `swipes`, `recent`, `export`), which call the database with the person's token. The browser computes the days and totals with `lib/attendance.ts`.
+- **Audit:** every read of swipes or of their change history, and every Excel download, writes a row to `infogater.access_log` (who, when, what range). Viewers can read the log.
+- **Data flow:** the pages call the app's own routes under `/api/attendance/` (`reference`, `swipes`, `recent`, `changes`, `export`), which call the database with the person's token. The browser computes the days and totals with `lib/attendance.ts`.
 - **Language:** Macedonian by default, English in parallel. Every label is in `lib/strings.ts`, and the choice is kept in the `hr-lang` cookie.
 
 ## Pages
@@ -25,6 +25,7 @@ The plan, the source tables, the calculation rules and the import live in the pa
 | `/attendance/month?month=` | Indicative monthly totals per employee, with an Excel download |
 | `/attendance/flags?month=` | Days to check in Infogater: a missing swipe, a pair too long to count, an unknown code |
 | `/attendance/employees/[id]?month=` | One employee's month: every swipe, the rounded pairs, the status of each day |
+| `/attendance/changes?month=` | Swipes someone edited, deleted or restored in Infogater, as the nightly sync found them, with the values before and after (`infogater.swipe_changes_between()`) |
 
 ## The calculation
 

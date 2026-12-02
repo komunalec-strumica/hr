@@ -118,6 +118,35 @@ export async function loadRecent(date: string, days = 30): Promise<Set<number>> 
   return new Set(ids)
 }
 
+// ─── Changes ─────────────────────────────────────────────────────────────────
+
+export type ChangeKind = "changed" | "deleted" | "restored"
+export type ChangeField = "employee_id" | "swiped_at" | "code" | "reader_id" | "card_no" | "note" | "link_id"
+
+/** A swipe the sync found edited, deleted or restored in Infogater. */
+export interface SwipeChange {
+  id: number
+  foundAt: string                 // "YYYY-MM-DDTHH:MM:SS", local: when the sync found it
+  kind: ChangeKind
+  sourceId: number
+  employeeId: number | null       // before the change
+  swipedAt: string                // before the change, local
+  old: Partial<Record<ChangeField, string | number | null>>
+  new: Partial<Record<ChangeField, string | number | null>>
+}
+
+/** Changes found from `from` through `to` (dates, inclusive), newest first. */
+export async function loadChanges(from: string, to: string): Promise<SwipeChange[]> {
+  const rows = await request<{
+    id: number; found_at: string; kind: ChangeKind; source_id: number; employee_id: number | null
+    swiped_at: string; old: SwipeChange["old"]; new: SwipeChange["new"]
+  }[]>(`/api/attendance/changes?${new URLSearchParams({ from, to })}`)
+  return rows.map(r => ({
+    id: r.id, foundAt: r.found_at, kind: r.kind, sourceId: r.source_id, employeeId: r.employee_id,
+    swipedAt: r.swiped_at, old: r.old ?? {}, new: r.new ?? {},
+  }))
+}
+
 export async function logExport(detail: Record<string, unknown>): Promise<void> {
   await request("/api/attendance/export", {
     method: "POST",

@@ -20,6 +20,7 @@ export default function AttendanceShell({ children }: { children: (ref: Referenc
     { href: "/attendance", label: t("attendance.tabs.day") },
     { href: "/attendance/month", label: t("attendance.tabs.month") },
     { href: "/attendance/flags", label: t("attendance.tabs.flags") },
+    { href: "/attendance/changes", label: t("attendance.tabs.changes") },
   ]
   const active = pathname.startsWith("/attendance/employees") ? "/attendance/month"
     : tabs.map(x => x.href).filter(h => pathname === h || pathname.startsWith(h + "/")).sort((a, b) => b.length - a.length)[0]
