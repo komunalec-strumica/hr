@@ -26,7 +26,7 @@ export interface Reference {
   readers: Map<number, string>
   codes: WorkCode[]
   ctx: Context
-  dataUntil: string | null      // "YYYY-MM-DD HH:MM:SS", local: when the newest export was taken
+  dataUntil: string | null      // "YYYY-MM-DD HH:MM:SS", local: Infogater's clock when the newest data was read
   lastDate: string | null       // the date of dataUntil
 }
 

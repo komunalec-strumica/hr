@@ -12,7 +12,7 @@ export async function GET() {
   if (allowed.error) return fail("can_view", allowed.error)
   if (allowed.data !== true) return json({ error: "forbidden" }, 403)
 
-  const [employees, departments, readers, codes, holidays, settings, imports] = await Promise.all([
+  const [employees, departments, readers, codes, holidays, settings, imports, sync] = await Promise.all([
     db.from("employees").select("source_id, pers_no, first_name, last_name, department_id, nationality_id, religion_id, removed_at"),
     db.from("departments").select("source_id, name"),
     db.from("readers").select("source_id, location"),
@@ -20,10 +20,20 @@ export async function GET() {
     db.from("holidays").select("holiday_date, community_id, description").gte("holiday_date", "2020-01-01").order("holiday_date"),
     db.from("settings").select("source_id, value"),
     db.from("imports").select("exported_at").not("finished_at", "is", null).order("exported_at", { ascending: false }).limit(1),
+    db.from("sync_state").select("source_now").limit(1),
   ])
-  for (const [name, r] of Object.entries({ employees, departments, readers, codes, holidays, settings, imports })) {
+  for (const [name, r] of Object.entries({ employees, departments, readers, codes, holidays, settings, imports, sync })) {
     if (r.error) return fail(name, r.error)
   }
+
+  // Data is complete up to the later of the history export and the last
+  // finished sync run (Infogater's clock when it started reading), as
+  // "YYYY-MM-DDTHH:MM:SS" local time.
+  const times = [imports.data?.[0]?.exported_at, sync.data?.[0]?.source_now]
+    .filter((t): t is string => typeof t === "string")
+    .map(t => t.slice(0, 19))
+    .sort()
+  const dataUntil = times.length ? times[times.length - 1] : null
 
   return json({
     employees: employees.data,
@@ -32,6 +42,6 @@ export async function GET() {
     codes: codes.data,
     holidays: holidays.data,
     settings: settings.data,
-    dataUntil: imports.data?.[0]?.exported_at ?? null,
+    dataUntil,
   })
 }
