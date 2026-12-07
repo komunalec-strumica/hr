@@ -20,10 +20,12 @@ The plan, the source tables, the calculation rules and the import live in the pa
 
 ## Pages
 
+Every page has the same frame (`components/attendance/AttendanceShell.tsx`): title and freshness on the left, the page's day or month picker centered in the header, the tabs on the right; under it a toolbar with search and filters on the left and counters on the right (`Toolbar` and `Chip` in `components/attendance/format.tsx`). Ден and Месец share one choice between "По оддели" and "Сите заедно" (kept in the browser); grouped, they are one table with a heading row per department, so the columns line up across departments.
+
 | Path | What it shows |
 |---|---|
-| `/attendance?date=` | Who came in and when, by department, and who swiped in the last 30 days but not that day |
-| `/attendance/month?month=` | Indicative monthly totals per employee, with an Excel download |
+| `/attendance?date=` | Who came in and when, and who swiped in the last 30 days but not that day; by department or all together |
+| `/attendance/month?month=` | Indicative monthly totals per employee, by department or all together, with an Excel download |
 | `/attendance/flags?month=` | Days to check in Infogater: a missing swipe, a pair too long to count, an unknown code |
 | `/attendance/employees/[id]?month=` | One employee's month: every swipe, the rounded pairs, the status of each day |
 | `/attendance/changes?month=` | Swipes someone edited, deleted or restored in Infogater, as the nightly sync found them, with the values before and after; swipes typed into Infogater; reader swipes that never reached Infogater (`infogater.swipe_changes_between()`) |

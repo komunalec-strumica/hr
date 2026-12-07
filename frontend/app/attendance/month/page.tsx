@@ -1,14 +1,17 @@
 "use client"
 
-// Работно време → Месец: indicative monthly totals per employee. Data:
-// Infogater, see directives/infogater-integration.md. Not for payroll.
+// Работно време → Месец: indicative monthly totals per employee, by department
+// or all together. Data: Infogater and the card readers, see
+// directives/infogater-integration.md. Not for payroll.
 
 import { Suspense, useMemo, useState } from "react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
 import { Download } from "lucide-react"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
-import { DepartmentSelect, MonthPicker, NameSearch, matchesName, useLabels } from "@/components/attendance/format"
+import {
+  Chip, DepartmentSelect, GroupRow, GroupToggle, MonthNav, NameSearch, Toolbar, matchesName, useGrouping, useLabels,
+  useMonthParam,
+} from "@/components/attendance/format"
 import { FULL_DAY_FROM, addDays, datesBetween, hours, monthBounds, totals, type Totals } from "@/lib/attendance"
 import { logExport, useMonthDays, type Employee, type Reference } from "@/lib/attendance-data"
 import { downloadSheet } from "@/lib/export"
@@ -16,7 +19,9 @@ import { downloadSheet } from "@/lib/export"
 export default function AttendanceMonthPage() {
   return (
     <Suspense>
-      <AttendanceShell>{ref => <MonthView data={ref} />}</AttendanceShell>
+      <AttendanceShell center={ref => <MonthNav path="/attendance/month" max={ref.lastDate?.slice(0, 7) ?? null} />}>
+        {ref => <MonthView data={ref} />}
+      </AttendanceShell>
     </Suspense>
   )
 }
@@ -24,27 +29,39 @@ export default function AttendanceMonthPage() {
 interface Row { emp: Employee; dept: string; tot: Totals }
 
 function MonthView({ data }: { data: Reference }) {
-  const { t, monthLabel } = useLabels()
-  const router = useRouter()
-  const params = useSearchParams()
-  const maxMonth = data.lastDate?.slice(0, 7) ?? null
-  const month = params.get("month") ?? maxMonth ?? new Date().toISOString().slice(0, 7)
+  const { t } = useLabels()
+  const month = useMonthParam(data.lastDate?.slice(0, 7) ?? null)
+  const [grouping, setGrouping] = useGrouping()
   const { people, error } = useMonthDays(data, month)
   const rows = useMemo<Row[] | null>(() => {
     if (!people) return null
     const { first, last } = monthBounds(month)
     const dates = datesBetween(first, last)
     const countUntil = data.lastDate ? addDays(data.lastDate, -1) : null
-    return people.map(p => ({ emp: p.emp, dept: p.dept, tot: totals(p.days, dates, p.emp, data.ctx, countUntil) }))
-  }, [people, month, data])
+    return people.map(p => ({ emp: p.emp, dept: p.dept || t("attendance.noDepartment"), tot: totals(p.days, dates, p.emp, data.ctx, countUntil) }))
+  }, [people, month, data, t])
   const [dept, setDept] = useState("")
   const [query, setQuery] = useState("")
   const [exportError, setExportError] = useState<string | null>(null)
 
   const fullDayCodes = data.codes.filter(c => c.code >= FULL_DAY_FROM)
-  const shown = useMemo(() => (rows ?? []).filter(r =>
-    (!dept || String(r.emp.departmentId) === dept) && matchesName(r.emp.name, query)), [rows, dept, query])
+  const all = grouping === "all"
+
+  // After the filters: by name when all together, by department then name when grouped.
+  const shown = useMemo(() => (rows ?? [])
+    .filter(r => (!dept || String(r.emp.departmentId) === dept) && matchesName(r.emp.name, query))
+    .sort((a, b) => (all ? 0 : a.dept.localeCompare(b.dept, "mk")) || a.emp.name.localeCompare(b.emp.name, "mk")),
+  [rows, dept, query, all])
+  const groups = useMemo(() => {
+    const out: { name: string; rows: Row[] }[] = []
+    for (const r of shown) {
+      if (!out.length || out[out.length - 1].name !== r.dept) out.push({ name: r.dept, rows: [] })
+      out[out.length - 1].rows.push(r)
+    }
+    return out
+  }, [shown])
   const seen = useMemo(() => new Set<number | null>((rows ?? []).map(r => r.emp.departmentId)), [rows])
+  const sum = (list: Row[], f: (t: Totals) => number) => list.reduce((n, r) => n + f(r.tot), 0)
 
   async function exportSheet() {
     const header = [
@@ -67,20 +84,47 @@ function MonthView({ data }: { data: Reference }) {
     }
   }
 
+  const span = (all ? 10 : 9) + fullDayCodes.length
+  const th = "px-2 py-2 font-medium text-right"
   const num = "px-2 py-2 tabular-nums text-right"
+  const row = ({ emp, dept: d, tot }: Row) => (
+    <tr key={emp.id} className="hover:bg-gray-50">
+      <td className="px-4 py-2 whitespace-nowrap">
+        <Link href={`/attendance/employees/${emp.id}?month=${month}`} className="text-gray-900 hover:text-brand-500 hover:underline">{emp.name}</Link>
+      </td>
+      {all && <td className="px-2 py-2 text-gray-500 whitespace-nowrap">{d}</td>}
+      <td className={num}>{tot.daysPresent}</td>
+      <td className={`${num} font-medium`}>{hours(tot.workedMin)}</td>
+      <td className={num}>{tot.overtimeMin ? hours(tot.overtimeMin) : "—"}</td>
+      <td className={num}>{tot.nightMin ? hours(tot.nightMin) : "—"}</td>
+      <td className={num}>{tot.weekendMin ? hours(tot.weekendMin) : "—"}</td>
+      <td className={num}>{tot.holidayMin ? hours(tot.holidayMin) : "—"}</td>
+      {fullDayCodes.map(c => <td key={c.code} className={num}>{tot.fullDays[c.code] || "—"}</td>)}
+      <td className={`${num} ${tot.missingDays ? "text-amber-700" : ""}`}>{tot.missingDays || "—"}</td>
+      <td className={`${num} pr-4`}>{tot.noSwipeWorkdays || "—"}</td>
+    </tr>
+  )
+
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <MonthPicker month={month} max={maxMonth} onChange={m => router.replace(`/attendance/month?month=${m}`)} />
-        <span className="text-sm text-gray-600 px-1">{monthLabel(month)}</span>
-        <div className="flex-1" />
-        <DepartmentSelect data={data} value={dept} onChange={setDept} only={seen} />
-        <NameSearch value={query} onChange={setQuery} />
-        <button onClick={exportSheet} disabled={!shown.length}
-          className="h-9 px-3 inline-flex items-center gap-1.5 text-sm rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40">
-          <Download size={15} /> {t("attendance.export")}
-        </button>
-      </div>
+      <Toolbar
+        left={<>
+          <NameSearch value={query} onChange={setQuery} />
+          <DepartmentSelect data={data} value={dept} onChange={setDept} only={seen} />
+          <GroupToggle value={grouping} onChange={setGrouping} />
+        </>}
+        right={<>
+          {rows && <>
+            <Chip label={t("attendance.employees")} value={shown.length} />
+            <Chip label={t("attendance.worked")} value={hours(sum(shown, x => x.workedMin))} tone="text-brand-500" />
+            <Chip label={t("attendance.missingDays")} value={sum(shown, x => x.missingDays)} tone="text-amber-700" />
+          </>}
+          <button onClick={exportSheet} disabled={!shown.length}
+            className="h-9 px-3 inline-flex items-center gap-1.5 text-sm rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-brand-500 disabled:opacity-40">
+            <Download size={15} /> {t("attendance.export")}
+          </button>
+        </>}
+      />
       <p className="text-xs text-gray-500 mb-4">{t("attendance.monthHint")}</p>
       {exportError && <p className="text-red-600 text-sm mb-3">{exportError}</p>}
 
@@ -94,41 +138,30 @@ function MonthView({ data }: { data: Reference }) {
             <thead>
               <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
                 <th className="px-4 py-2 font-medium">{t("attendance.employee")}</th>
-                <th className="px-2 py-2 font-medium">{t("attendance.department")}</th>
-                <th className="px-2 py-2 font-medium text-right" title={t("attendance.daysHint")}>{t("attendance.days")}</th>
-                <th className="px-2 py-2 font-medium text-right">{t("attendance.worked")}</th>
-                <th className="px-2 py-2 font-medium text-right">{t("attendance.overtime")}</th>
-                <th className="px-2 py-2 font-medium text-right">{t("attendance.night")}</th>
-                <th className="px-2 py-2 font-medium text-right">{t("attendance.weekend")}</th>
-                <th className="px-2 py-2 font-medium text-right">{t("attendance.holiday")}</th>
-                {fullDayCodes.map(c => <th key={c.code} className="px-2 py-2 font-medium text-right">{c.description}</th>)}
-                <th className="px-2 py-2 font-medium text-right">{t("attendance.missingDays")}</th>
-                <th className="px-4 py-2 font-medium text-right" title={t("attendance.noSwipeHint")}>{t("attendance.noSwipeDays")}</th>
+                {all && <th className="px-2 py-2 font-medium">{t("attendance.department")}</th>}
+                <th className={th} title={t("attendance.daysHint")}>{t("attendance.days")}</th>
+                <th className={th}>{t("attendance.worked")}</th>
+                <th className={th}>{t("attendance.overtime")}</th>
+                <th className={th}>{t("attendance.night")}</th>
+                <th className={th}>{t("attendance.weekend")}</th>
+                <th className={th}>{t("attendance.holiday")}</th>
+                {fullDayCodes.map(c => <th key={c.code} className={th}>{c.description}</th>)}
+                <th className={th}>{t("attendance.missingDays")}</th>
+                <th className={`${th} pr-4`} title={t("attendance.noSwipeHint")}>{t("attendance.noSwipeDays")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {shown.map(({ emp, dept: d, tot }) => (
-                <tr key={emp.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-2 whitespace-nowrap">
-                    <Link href={`/attendance/employees/${emp.id}?month=${month}`} className="text-gray-900 hover:text-brand-500 hover:underline">{emp.name}</Link>
-                  </td>
-                  <td className="px-2 py-2 text-gray-500 whitespace-nowrap">{d}</td>
-                  <td className={num}>{tot.daysPresent}</td>
-                  <td className={`${num} font-medium`}>{hours(tot.workedMin)}</td>
-                  <td className={num}>{tot.overtimeMin ? hours(tot.overtimeMin) : "—"}</td>
-                  <td className={num}>{tot.nightMin ? hours(tot.nightMin) : "—"}</td>
-                  <td className={num}>{tot.weekendMin ? hours(tot.weekendMin) : "—"}</td>
-                  <td className={num}>{tot.holidayMin ? hours(tot.holidayMin) : "—"}</td>
-                  {fullDayCodes.map(c => <td key={c.code} className={num}>{tot.fullDays[c.code] || "—"}</td>)}
-                  <td className={`${num} ${tot.missingDays ? "text-amber-700" : ""}`}>{tot.missingDays || "—"}</td>
-                  <td className={`${num} pr-4`}>{tot.noSwipeWorkdays || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
+            {all
+              ? <tbody className="divide-y divide-gray-100">{shown.map(row)}</tbody>
+              : groups.map(g => (
+                  <tbody key={g.name} className="divide-y divide-gray-100">
+                    <GroupRow span={span} name={g.name}
+                      detail={`${t("attendance.people", { count: g.rows.length })} · ${hours(sum(g.rows, x => x.workedMin))}`} />
+                    {g.rows.map(row)}
+                  </tbody>
+                ))}
           </table>
         </div>
       )}
-      {shown.length > 0 && <p className="text-xs text-gray-400 mt-2">{t("attendance.people", { count: shown.length })}</p>}
     </div>
   )
 }

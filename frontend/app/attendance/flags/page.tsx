@@ -6,16 +6,19 @@
 
 import { Suspense, useMemo, useState } from "react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
-import { DepartmentSelect, MonthPicker, NameSearch, formatDate, matchesName, useLabels } from "@/components/attendance/format"
+import {
+  Chip, DepartmentSelect, MonthNav, NameSearch, Toolbar, formatDate, matchesName, useLabels, useMonthParam,
+} from "@/components/attendance/format"
 import { hhmm, monthBounds, type Day, type Flag } from "@/lib/attendance"
 import { useMonthDays, type Employee, type Reference } from "@/lib/attendance-data"
 
 export default function AttendanceFlagsPage() {
   return (
     <Suspense>
-      <AttendanceShell>{ref => <FlagsView data={ref} />}</AttendanceShell>
+      <AttendanceShell center={ref => <MonthNav path="/attendance/flags" max={ref.lastDate?.slice(0, 7) ?? null} />}>
+        {ref => <FlagsView data={ref} />}
+      </AttendanceShell>
     </Suspense>
   )
 }
@@ -23,11 +26,8 @@ export default function AttendanceFlagsPage() {
 const FLAGS: Flag[] = ["missing", "too_long", "unknown_code"]
 
 function FlagsView({ data }: { data: Reference }) {
-  const { t, weekdayShort, monthLabel, flagLabel } = useLabels()
-  const router = useRouter()
-  const params = useSearchParams()
-  const maxMonth = data.lastDate?.slice(0, 7) ?? null
-  const month = params.get("month") ?? maxMonth ?? new Date().toISOString().slice(0, 7)
+  const { t, weekdayShort, flagLabel } = useLabels()
+  const month = useMonthParam(data.lastDate?.slice(0, 7) ?? null)
   const { people, error } = useMonthDays(data, month)
   const [dept, setDept] = useState("")
   const [query, setQuery] = useState("")
@@ -60,18 +60,19 @@ function FlagsView({ data }: { data: Reference }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <MonthPicker month={month} max={maxMonth} onChange={m => router.replace(`/attendance/flags?month=${m}`)} />
-        <span className="text-sm text-gray-600 px-1">{monthLabel(month)}</span>
-        <div className="flex-1" />
-        <select value={kind} onChange={e => setKind(e.target.value as Flag | "")}
-          className="h-9 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-          <option value="">{t("attendance.allFlags")} ({all?.length ?? 0})</option>
-          {FLAGS.filter(f => counts[f]).map(f => <option key={f} value={f}>{flagLabel(f, data)} ({counts[f]})</option>)}
-        </select>
-        <DepartmentSelect data={data} value={dept} onChange={setDept} only={seen} />
-        <NameSearch value={query} onChange={setQuery} />
-      </div>
+      <Toolbar
+        left={<>
+          <NameSearch value={query} onChange={setQuery} />
+          <DepartmentSelect data={data} value={dept} onChange={setDept} only={seen} />
+        </>}
+        right={all && <>
+          <Chip label={t("attendance.allFlags")} value={all.length} active={!kind} onClick={() => setKind("")} />
+          {FLAGS.filter(f => counts[f]).map(f => (
+            <Chip key={f} label={flagLabel(f, data)} value={counts[f]} tone="text-amber-700"
+              active={kind === f} onClick={() => setKind(kind === f ? "" : f)} />
+          ))}
+        </>}
+      />
 
       {error && <p className="text-red-600 text-sm">{t("attendance.loadError", { error })}</p>}
       {!all && !error && <p className="text-gray-500 text-sm">{t("attendance.loading")}</p>}
@@ -100,7 +101,7 @@ function FlagsView({ data }: { data: Reference }) {
                   <td className="px-2 py-2 tabular-nums text-gray-700">{day.swipes.map(s => hhmm(s.t)).join(" · ")}</td>
                   <td className="px-4 py-2 text-xs">
                     {day.flags.map(f => (
-                      <span key={f} className="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">{flagLabel(f, data)}</span>
+                      <span key={f} className="inline-block whitespace-nowrap mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">{flagLabel(f, data)}</span>
                     ))}
                   </td>
                 </tr>

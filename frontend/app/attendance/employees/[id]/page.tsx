@@ -6,10 +6,10 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useParams, useRouter, useSearchParams } from "next/navigation"
+import { useParams } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
-import { MonthPicker, OriginLegend, SwipeTime, dayStatus, flagsIn, formatDate, useLabels } from "@/components/attendance/format"
+import { MonthNav, OriginLegend, SwipeTime, dayStatus, flagsIn, formatDate, useLabels, useMonthParam } from "@/components/attendance/format"
 import {
   FULL_DAY_FROM, addDays, computeDays, datesBetween, hhmm, holidayFor, hours, isWeekend, monthBounds, totals,
   type Day,
@@ -19,19 +19,21 @@ import { loadSwipes, type Reference } from "@/lib/attendance-data"
 export default function AttendanceEmployeePage() {
   return (
     <Suspense>
-      <AttendanceShell>{ref => <EmployeeMonth data={ref} />}</AttendanceShell>
+      <AttendanceShell center={ref => <EmployeeMonthNav data={ref} />}>{ref => <EmployeeMonth data={ref} />}</AttendanceShell>
     </Suspense>
   )
 }
 
+function EmployeeMonthNav({ data }: { data: Reference }) {
+  const { id } = useParams<{ id: string }>()
+  return <MonthNav path={`/attendance/employees/${id}`} max={data.lastDate?.slice(0, 7) ?? null} />
+}
+
 function EmployeeMonth({ data }: { data: Reference }) {
-  const { t, weekdayShort, monthLabel, flagLabel } = useLabels()
-  const router = useRouter()
-  const params = useSearchParams()
+  const { t, weekdayShort, flagLabel } = useLabels()
   const { id } = useParams<{ id: string }>()
   const emp = data.employeeById.get(Number(id))
-  const maxMonth = data.lastDate?.slice(0, 7) ?? null
-  const month = params.get("month") ?? maxMonth ?? new Date().toISOString().slice(0, 7)
+  const month = useMonthParam(data.lastDate?.slice(0, 7) ?? null)
   const { first, last } = monthBounds(month)
 
   const [days, setDays] = useState<Map<string, Day> | null>(null)
@@ -71,10 +73,6 @@ function EmployeeMonth({ data }: { data: Reference }) {
             {dept}{emp.persNo !== null && <> · {t("attendance.persNo")} {emp.persNo}</>}
             {emp.removedAt && <span className="ml-2 text-red-600">{t("attendance.removed")}</span>}
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <MonthPicker month={month} max={maxMonth} onChange={m => router.replace(`/attendance/employees/${emp.id}?month=${m}`)} />
-          <span className="text-sm text-gray-600 px-1">{monthLabel(month)}</span>
         </div>
       </div>
 
@@ -146,7 +144,7 @@ function EmployeeMonth({ data }: { data: Reference }) {
                       <td className="px-2 py-2 tabular-nums text-right">{day?.nightMin ? hours(day.nightMin) : ""}</td>
                       <td className="px-4 py-2 text-xs">
                         {status.map(s => (
-                          <span key={s} className={`inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded ${
+                          <span key={s} className={`inline-block whitespace-nowrap mr-1 mb-0.5 px-1.5 py-0.5 rounded ${
                             day?.flags.length ? "bg-amber-50 text-amber-700" : day?.open ? "bg-green-50 text-green-700" : day ? "bg-blue-50 text-blue-700" : "bg-gray-100 text-gray-600"
                           }`}>{s}</span>
                         ))}

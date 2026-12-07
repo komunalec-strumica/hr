@@ -8,9 +8,10 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
-import { DepartmentSelect, MonthPicker, NameSearch, formatDate, matchesName, useLabels } from "@/components/attendance/format"
+import {
+  Chip, DepartmentSelect, MonthNav, NameSearch, Toolbar, formatDate, matchesName, useLabels, useMonthParam,
+} from "@/components/attendance/format"
 import { monthBounds } from "@/lib/attendance"
 import {
   loadChanges, type ChangeField, type ChangeKind, type Employee, type Reference, type SwipeChange,
@@ -19,7 +20,9 @@ import {
 export default function AttendanceChangesPage() {
   return (
     <Suspense>
-      <AttendanceShell>{ref => <ChangesView data={ref} />}</AttendanceShell>
+      <AttendanceShell center={() => <MonthNav path="/attendance/changes" max={thisMonth()} />}>
+        {ref => <ChangesView data={ref} />}
+      </AttendanceShell>
     </Suspense>
   )
 }
@@ -33,6 +36,14 @@ const KIND_STYLE: Record<ChangeKind, string> = {
   restored: "bg-blue-50 text-blue-700",
   added: "bg-orange-100 text-orange-800",
   missing: "bg-purple-50 text-purple-700",
+}
+
+const KIND_TONE: Record<ChangeKind, string> = {
+  changed: "text-amber-700",
+  deleted: "text-red-700",
+  restored: "text-blue-700",
+  added: "text-orange-700",
+  missing: "text-purple-700",
 }
 
 /** The one set of values a change has when it isn't a before-and-after. */
@@ -58,11 +69,8 @@ function formatWhen(at: string, sameDate?: string): string {
 }
 
 function ChangesView({ data }: { data: Reference }) {
-  const { t, weekdayShort, monthLabel } = useLabels()
-  const router = useRouter()
-  const params = useSearchParams()
-  const maxMonth = thisMonth()
-  const month = params.get("month") ?? maxMonth
+  const { t, weekdayShort } = useLabels()
+  const month = useMonthParam(thisMonth())
   const [changes, setChanges] = useState<SwipeChange[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dept, setDept] = useState("")
@@ -119,18 +127,19 @@ function ChangesView({ data }: { data: Reference }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 mb-2">
-        <MonthPicker month={month} max={maxMonth} onChange={m => router.replace(`/attendance/changes?month=${m}`)} />
-        <span className="text-sm text-gray-600 px-1">{monthLabel(month)}</span>
-        <div className="flex-1" />
-        <select value={kind} onChange={e => setKind(e.target.value as ChangeKind | "")}
-          className="h-9 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-          <option value="">{t("attendance.changes.all")} ({rows.length})</option>
-          {KINDS.filter(k => counts[k]).map(k => <option key={k} value={k}>{t(`attendance.changes.kind.${k}`)} ({counts[k]})</option>)}
-        </select>
-        <DepartmentSelect data={data} value={dept} onChange={setDept} only={seen} />
-        <NameSearch value={query} onChange={setQuery} />
-      </div>
+      <Toolbar
+        left={<>
+          <NameSearch value={query} onChange={setQuery} />
+          <DepartmentSelect data={data} value={dept} onChange={setDept} only={seen} />
+        </>}
+        right={changes && <>
+          <Chip label={t("attendance.changes.all")} value={rows.length} active={!kind} onClick={() => setKind("")} />
+          {KINDS.filter(k => counts[k]).map(k => (
+            <Chip key={k} label={t(`attendance.changes.kind.${k}`)} value={counts[k]} tone={KIND_TONE[k]}
+              active={kind === k} onClick={() => setKind(kind === k ? "" : k)} />
+          ))}
+        </>}
+      />
       <p className="text-xs text-gray-500 mb-4">{t("attendance.changes.hint")}</p>
 
       {error && <p className="text-red-600 text-sm">{t("attendance.loadError", { error })}</p>}
