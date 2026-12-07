@@ -47,7 +47,7 @@ export default async function LoginPage({ searchParams }: PageProps) {
 
   const supabase = await createSystemClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (user) redirect("/attendance")
+  if (user) redirect("/overview")
 
   const lang = params.lang === "en" ? "en" : "mk"
   const s = STR[lang]

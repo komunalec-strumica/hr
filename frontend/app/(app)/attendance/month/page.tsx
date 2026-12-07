@@ -1,7 +1,7 @@
 "use client"
 
-// Работно време → Месец: indicative monthly totals per employee, by department
-// or all together. Data: Infogater and the card readers, see
+// Месец: indicative monthly totals per employee, by department or all
+// together. Data: Infogater and the card readers, see
 // directives/infogater-integration.md. Not for payroll.
 
 import { Suspense, useMemo, useState } from "react"
@@ -9,8 +9,7 @@ import Link from "next/link"
 import { Download } from "lucide-react"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
 import {
-  Chip, DepartmentSelect, GroupRow, GroupToggle, MonthNav, NameSearch, Toolbar, matchesName, useGrouping, useLabels,
-  useMonthParam,
+  Chip, DepartmentSelect, GroupRow, GroupToggle, NameSearch, Toolbar, matchesName, useGrouping, useLabels, useMonthParam,
 } from "@/components/attendance/format"
 import { FULL_DAY_FROM, addDays, datesBetween, hours, monthBounds, totals, type Totals } from "@/lib/attendance"
 import { logExport, useMonthDays, type Employee, type Reference } from "@/lib/attendance-data"
@@ -19,9 +18,7 @@ import { downloadSheet } from "@/lib/export"
 export default function AttendanceMonthPage() {
   return (
     <Suspense>
-      <AttendanceShell center={ref => <MonthNav path="/attendance/month" max={ref.lastDate?.slice(0, 7) ?? null} />}>
-        {ref => <MonthView data={ref} />}
-      </AttendanceShell>
+      <AttendanceShell>{ref => <MonthView data={ref} />}</AttendanceShell>
     </Suspense>
   )
 }
@@ -85,23 +82,22 @@ function MonthView({ data }: { data: Reference }) {
   }
 
   const span = (all ? 10 : 9) + fullDayCodes.length
-  const th = "px-2 py-2 font-medium text-right"
-  const num = "px-2 py-2 tabular-nums text-right"
+  const none = <span className="muted">—</span>
   const row = ({ emp, dept: d, tot }: Row) => (
-    <tr key={emp.id} className="hover:bg-gray-50">
-      <td className="px-4 py-2 whitespace-nowrap">
-        <Link href={`/attendance/employees/${emp.id}?month=${month}`} className="text-gray-900 hover:text-brand-500 hover:underline">{emp.name}</Link>
+    <tr key={emp.id}>
+      <td className="whitespace-nowrap">
+        <Link href={`/attendance/employees/${emp.id}?month=${month}`} className="name-link">{emp.name}</Link>
       </td>
-      {all && <td className="px-2 py-2 text-gray-500 whitespace-nowrap">{d}</td>}
-      <td className={num}>{tot.daysPresent}</td>
-      <td className={`${num} font-medium`}>{hours(tot.workedMin)}</td>
-      <td className={num}>{tot.overtimeMin ? hours(tot.overtimeMin) : "—"}</td>
-      <td className={num}>{tot.nightMin ? hours(tot.nightMin) : "—"}</td>
-      <td className={num}>{tot.weekendMin ? hours(tot.weekendMin) : "—"}</td>
-      <td className={num}>{tot.holidayMin ? hours(tot.holidayMin) : "—"}</td>
-      {fullDayCodes.map(c => <td key={c.code} className={num}>{tot.fullDays[c.code] || "—"}</td>)}
-      <td className={`${num} ${tot.missingDays ? "text-amber-700" : ""}`}>{tot.missingDays || "—"}</td>
-      <td className={`${num} pr-4`}>{tot.noSwipeWorkdays || "—"}</td>
+      {all && <td className="text-ink-2 whitespace-nowrap">{d}</td>}
+      <td className="num">{tot.daysPresent}</td>
+      <td className="num font-semibold">{hours(tot.workedMin)}</td>
+      <td className="num">{tot.overtimeMin ? hours(tot.overtimeMin) : none}</td>
+      <td className="num">{tot.nightMin ? hours(tot.nightMin) : none}</td>
+      <td className="num">{tot.weekendMin ? hours(tot.weekendMin) : none}</td>
+      <td className="num">{tot.holidayMin ? hours(tot.holidayMin) : none}</td>
+      {fullDayCodes.map(c => <td key={c.code} className="num">{tot.fullDays[c.code] || none}</td>)}
+      <td className="num">{tot.missingDays ? <span className="badge warn">{tot.missingDays}</span> : none}</td>
+      <td className="num">{tot.noSwipeWorkdays || none}</td>
     </tr>
   )
 
@@ -116,44 +112,43 @@ function MonthView({ data }: { data: Reference }) {
         right={<>
           {rows && <>
             <Chip label={t("attendance.employees")} value={shown.length} />
-            <Chip label={t("attendance.worked")} value={hours(sum(shown, x => x.workedMin))} tone="text-brand-500" />
-            <Chip label={t("attendance.missingDays")} value={sum(shown, x => x.missingDays)} tone="text-amber-700" />
+            <Chip label={t("attendance.worked")} value={hours(sum(shown, x => x.workedMin))} tone="info" />
+            <Chip label={t("attendance.missingDays")} value={sum(shown, x => x.missingDays)} tone="warn" />
           </>}
-          <button onClick={exportSheet} disabled={!shown.length}
-            className="h-9 px-3 inline-flex items-center gap-1.5 text-sm rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-brand-500 disabled:opacity-40">
-            <Download size={15} /> {t("attendance.export")}
+          <button type="button" className="btn" onClick={exportSheet} disabled={!shown.length}>
+            <Download size={14} /> {t("attendance.export")}
           </button>
         </>}
       />
-      <p className="text-xs text-gray-500 mb-4">{t("attendance.monthHint")}</p>
-      {exportError && <p className="text-red-600 text-sm mb-3">{exportError}</p>}
+      <p className="page-note">{t("attendance.monthHint")}</p>
+      {exportError && <p className="text-bad text-sm mb-3">{exportError}</p>}
 
-      {error && <p className="text-red-600 text-sm">{t("attendance.loadError", { error })}</p>}
-      {!rows && !error && <p className="text-gray-500 text-sm">{t("attendance.loading")}</p>}
-      {rows && shown.length === 0 && <p className="text-gray-500 text-sm">{t("attendance.emptyMonth")}</p>}
+      {error && <p className="text-bad text-sm">{t("attendance.loadError", { error })}</p>}
+      {!rows && !error && <p className="muted text-sm">{t("attendance.loading")}</p>}
+      {rows && shown.length === 0 && <p className="muted text-sm">{t("attendance.emptyMonth")}</p>}
 
       {shown.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="table-wrap" style={{ maxHeight: "calc(100dvh - 180px)" }}>
+          <table className="data">
             <thead>
-              <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
-                <th className="px-4 py-2 font-medium">{t("attendance.employee")}</th>
-                {all && <th className="px-2 py-2 font-medium">{t("attendance.department")}</th>}
-                <th className={th} title={t("attendance.daysHint")}>{t("attendance.days")}</th>
-                <th className={th}>{t("attendance.worked")}</th>
-                <th className={th}>{t("attendance.overtime")}</th>
-                <th className={th}>{t("attendance.night")}</th>
-                <th className={th}>{t("attendance.weekend")}</th>
-                <th className={th}>{t("attendance.holiday")}</th>
-                {fullDayCodes.map(c => <th key={c.code} className={th}>{c.description}</th>)}
-                <th className={th}>{t("attendance.missingDays")}</th>
-                <th className={`${th} pr-4`} title={t("attendance.noSwipeHint")}>{t("attendance.noSwipeDays")}</th>
+              <tr>
+                <th>{t("attendance.employee")}</th>
+                {all && <th>{t("attendance.department")}</th>}
+                <th className="num" title={t("attendance.daysHint")}>{t("attendance.days")}</th>
+                <th className="num">{t("attendance.worked")}</th>
+                <th className="num">{t("attendance.overtime")}</th>
+                <th className="num">{t("attendance.night")}</th>
+                <th className="num">{t("attendance.weekend")}</th>
+                <th className="num">{t("attendance.holiday")}</th>
+                {fullDayCodes.map(c => <th key={c.code} className="num">{c.description}</th>)}
+                <th className="num">{t("attendance.missingDays")}</th>
+                <th className="num" title={t("attendance.noSwipeHint")}>{t("attendance.noSwipeDays")}</th>
               </tr>
             </thead>
             {all
-              ? <tbody className="divide-y divide-gray-100">{shown.map(row)}</tbody>
+              ? <tbody>{shown.map(row)}</tbody>
               : groups.map(g => (
-                  <tbody key={g.name} className="divide-y divide-gray-100">
+                  <tbody key={g.name}>
                     <GroupRow span={span} name={g.name}
                       detail={`${t("attendance.people", { count: g.rows.length })} · ${hours(sum(g.rows, x => x.workedMin))}`} />
                     {g.rows.map(row)}

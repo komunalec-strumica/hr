@@ -1,6 +1,6 @@
 "use client"
 
-// Работно време → Промени: swipes someone edited, deleted or restored in
+// Промени: swipes someone edited, deleted or restored in
 // Infogater, as the nightly sync found them, with the values before and after;
 // swipes typed into Infogater rather than read from a reader; and reader swipes
 // that never reached Infogater. Data: infogater.swipe_changes (migrations 130
@@ -10,7 +10,7 @@ import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
 import {
-  Chip, DepartmentSelect, MonthNav, NameSearch, Toolbar, formatDate, matchesName, useLabels, useMonthParam,
+  Chip, DepartmentSelect, NameSearch, Toolbar, formatDate, matchesName, thisMonth, useLabels, useMonthParam, type Tone,
 } from "@/components/attendance/format"
 import { monthBounds } from "@/lib/attendance"
 import {
@@ -20,9 +20,7 @@ import {
 export default function AttendanceChangesPage() {
   return (
     <Suspense>
-      <AttendanceShell center={() => <MonthNav path="/attendance/changes" max={thisMonth()} />}>
-        {ref => <ChangesView data={ref} />}
-      </AttendanceShell>
+      <AttendanceShell>{ref => <ChangesView data={ref} />}</AttendanceShell>
     </Suspense>
   )
 }
@@ -30,32 +28,13 @@ export default function AttendanceChangesPage() {
 const KINDS: ChangeKind[] = ["added", "changed", "deleted", "missing", "restored"]
 const FIELDS: ChangeField[] = ["swiped_at", "employee_id", "code", "reader_id", "card_no", "note", "link_id"]
 
-const KIND_STYLE: Record<ChangeKind, string> = {
-  changed: "bg-amber-50 text-amber-800",
-  deleted: "bg-red-50 text-red-700",
-  restored: "bg-blue-50 text-blue-700",
-  added: "bg-orange-100 text-orange-800",
-  missing: "bg-purple-50 text-purple-700",
-}
-
-const KIND_TONE: Record<ChangeKind, string> = {
-  changed: "text-amber-700",
-  deleted: "text-red-700",
-  restored: "text-blue-700",
-  added: "text-orange-700",
-  missing: "text-purple-700",
-}
+const KIND_TONE: Record<ChangeKind, Tone> = { changed: "warn", deleted: "bad", restored: "info", added: "hot", missing: "note" }
 
 /** The one set of values a change has when it isn't a before-and-after. */
 function single(c: SwipeChange): SwipeChange["old"] | null {
   if (c.kind === "deleted" || c.kind === "missing") return c.old
   if (c.kind === "added") return c.new
   return null
-}
-
-/** This month in the browser's time zone, as "YYYY-MM". */
-function thisMonth(): string {
-  return new Date().toLocaleDateString("sv-SE").slice(0, 7)
 }
 
 function employeeOf(data: Reference, id: unknown): Employee | undefined {
@@ -140,25 +119,25 @@ function ChangesView({ data }: { data: Reference }) {
           ))}
         </>}
       />
-      <p className="text-xs text-gray-500 mb-4">{t("attendance.changes.hint")}</p>
+      <p className="page-note">{t("attendance.changes.hint")}</p>
 
-      {error && <p className="text-red-600 text-sm">{t("attendance.loadError", { error })}</p>}
-      {!changes && !error && <p className="text-gray-500 text-sm">{t("app.loading")}</p>}
-      {changes && shown.length === 0 && <p className="text-gray-500 text-sm">{t("attendance.changes.empty")}</p>}
+      {error && <p className="text-bad text-sm">{t("attendance.loadError", { error })}</p>}
+      {!changes && !error && <p className="muted text-sm">{t("app.loading")}</p>}
+      {changes && shown.length === 0 && <p className="muted text-sm">{t("attendance.changes.empty")}</p>}
 
       {shown.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="table-wrap" style={{ maxHeight: "calc(100dvh - 200px)" }}>
+          <table className="data">
             <thead>
-              <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
-                <th className="px-4 py-2 font-medium">{t("attendance.changes.found")}</th>
-                <th className="px-2 py-2 font-medium">{t("attendance.employee")}</th>
-                <th className="px-2 py-2 font-medium">{t("attendance.department")}</th>
-                <th className="px-2 py-2 font-medium">{t("attendance.changes.swipe")}</th>
-                <th className="px-4 py-2 font-medium">{t("attendance.changes.change")}</th>
+              <tr>
+                <th>{t("attendance.changes.found")}</th>
+                <th>{t("attendance.employee")}</th>
+                <th>{t("attendance.department")}</th>
+                <th>{t("attendance.changes.swipe")}</th>
+                <th>{t("attendance.changes.change")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody>
               {shown.map(({ c, emp, dept: d }) => {
                 const swipeDate = c.swipedAt.slice(0, 10)
                 const one = single(c)
@@ -166,28 +145,26 @@ function ChangesView({ data }: { data: Reference }) {
                   ? (["reader_id", "code"] as ChangeField[]).filter(f => f === "reader_id" || (one.code ?? 0) !== 0)
                   : FIELDS.filter(f => f in c.old || f in c.new)
                 return (
-                  <tr key={c.id} className="hover:bg-gray-50 align-top">
-                    <td className="px-4 py-2 whitespace-nowrap tabular-nums text-gray-600">{formatWhen(c.foundAt)}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">
+                  <tr key={c.id} className="align-top">
+                    <td className="fit tabular-nums text-ink-2 !align-top">{formatWhen(c.foundAt)}</td>
+                    <td className="fit !align-top">
                       {emp
-                        ? <Link href={`/attendance/employees/${emp.id}?month=${c.swipedAt.slice(0, 7)}`} className="text-gray-900 hover:text-brand-500 hover:underline">{emp.name}</Link>
-                        : <span className="text-gray-500">{c.employeeId === null ? "—" : `#${c.employeeId}`}</span>}
+                        ? <Link href={`/attendance/employees/${emp.id}?month=${c.swipedAt.slice(0, 7)}`} className="name-link">{emp.name}</Link>
+                        : <span className="muted">{c.employeeId === null ? "—" : `#${c.employeeId}`}</span>}
                     </td>
-                    <td className="px-2 py-2 text-gray-500 whitespace-nowrap">{d}</td>
-                    <td className="px-2 py-2 whitespace-nowrap tabular-nums">{weekdayShort(swipeDate)} {formatWhen(c.swipedAt)}</td>
-                    <td className="px-4 py-2">
-                      <span className={`inline-block mr-2 mb-0.5 px-1.5 py-0.5 rounded text-xs ${KIND_STYLE[c.kind]}`}>
-                        {t(`attendance.changes.kind.${c.kind}`)}
-                      </span>
+                    <td className="fit text-ink-2 !align-top">{d}</td>
+                    <td className="fit tabular-nums !align-top">{weekdayShort(swipeDate)} {formatWhen(c.swipedAt)}</td>
+                    <td className="!align-top">
+                      <span className={`badge ${KIND_TONE[c.kind]} mr-2`}>{t(`attendance.changes.kind.${c.kind}`)}</span>
                       {fields.map(f => (
-                        <div key={f} className="text-xs text-gray-700 tabular-nums">
-                          <span className="text-gray-500">{t(`attendance.changes.field.${f}`)}:</span>{" "}
+                        <div key={f} className="text-xs tabular-nums mt-0.5">
+                          <span className="muted">{t(`attendance.changes.field.${f}`)}:</span>{" "}
                           {one
                             ? show(f, one[f], swipeDate)
                             : <>
-                                <span className="line-through text-gray-500">{show(f, c.old[f], swipeDate)}</span>
+                                <span className="line-through muted">{show(f, c.old[f], swipeDate)}</span>
                                 {" → "}
-                                <span className="font-medium">{show(f, c.new[f], swipeDate)}</span>
+                                <span className="font-semibold">{show(f, c.new[f], swipeDate)}</span>
                               </>}
                         </div>
                       ))}

@@ -1,14 +1,16 @@
 "use client"
 
-// Работно време → Ден: who came in and when on one day, and who swiped in the
-// last 30 days but not that day, by department or all together. Data:
-// Infogater and the card readers, see directives/infogater-integration.md.
+// Ден: who came in and when on one day, and who swiped in the last 30 days but
+// not that day, by department or all together. Each row draws the day as a
+// strip from 04:00 to midnight. Data: Infogater and the card readers, see
+// directives/infogater-integration.md.
 
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
 import {
-  Chip, DayNav, DepartmentSelect, GroupRow, GroupToggle, NameSearch, OriginLegend, SwipeTime, Toolbar,
+  Chip, DayLine, DayLineHead, DepartmentSelect, GroupRow, GroupToggle, NameSearch, OriginLegend, StatusBadges, SwipeTime, Toolbar,
   dayStatus, matchesName, useDateParam, useGrouping, useLabels,
 } from "@/components/attendance/format"
 import { addDays, byEmployee, computeDays, hours, type Day } from "@/lib/attendance"
@@ -17,9 +19,7 @@ import { loadRecent, loadSwipes, type Employee, type Reference } from "@/lib/att
 export default function AttendanceDayPage() {
   return (
     <Suspense>
-      <AttendanceShell center={ref => <DayNav data={ref} path="/attendance" />}>
-        {ref => <DayView data={ref} />}
-      </AttendanceShell>
+      <AttendanceShell>{ref => <DayView data={ref} />}</AttendanceShell>
     </Suspense>
   )
 }
@@ -30,12 +30,13 @@ interface Group { id: number | null; name: string; present: Row[]; absent: Emplo
 function DayView({ data }: { data: Reference }) {
   const { t, flagLabel } = useLabels()
   const date = useDateParam(data)
+  const params = useSearchParams()
   const [grouping, setGrouping] = useGrouping()
 
   const [rows, setRows] = useState<Row[] | null>(null)
   const [recent, setRecent] = useState<Set<number>>(new Set())
   const [error, setError] = useState<string | null>(null)
-  const [dept, setDept] = useState("")
+  const [dept, setDept] = useState(params.get("dept") ?? "")   // Преглед links here with a department
   const [query, setQuery] = useState("")
 
   useEffect(() => {
@@ -118,45 +119,37 @@ function DayView({ data }: { data: Reference }) {
   const absentLabel = `${t("attendance.absent")}${isLast && data.dataUntil ? ` (${t("attendance.absentUntil", { time: data.dataUntil.slice(11, 16) })})` : ""}`
 
   const all = grouping === "all"
-  const span = all ? 7 : 6
+  const span = all ? 8 : 7
   const month = date.slice(0, 7)
-  const th = "px-2 py-2 font-medium"
-  const person = (emp: Employee) => (
-    <Link href={`/attendance/employees/${emp.id}?month=${month}`} className="text-gray-900 hover:text-brand-500 hover:underline">{emp.name}</Link>
-  )
+  const lineLabels = { noOut: t("attendance.noOut"), stillIn: t("attendance.stillIn") }
+  const person = (emp: Employee) => <Link href={`/attendance/employees/${emp.id}?month=${month}`} className="name-link">{emp.name}</Link>
 
   const presentRow = ({ emp, day }: Row) => {
     const first = day.swipes[0]
     const lastPair = day.pairs[day.pairs.length - 1]
     const closed = lastPair && lastPair.out === day.swipes[day.swipes.length - 1]
-    const status = dayStatus(day, data, flagLabel, t("attendance.stillIn"))
     return (
-      <tr key={emp.id} className="hover:bg-gray-50">
-        <td className="px-4 py-2 whitespace-nowrap">{person(emp)}</td>
-        {all && <td className="px-2 py-2 text-gray-500 whitespace-nowrap">{deptName(emp.departmentId)}</td>}
-        <td className="px-2 py-2 tabular-nums"><SwipeTime s={first} /></td>
-        <td className="px-2 py-2 tabular-nums">{closed ? <SwipeTime s={lastPair.out} /> : "—"}</td>
-        <td className="px-2 py-2 tabular-nums text-right">{day.workedMin > 0 ? hours(day.workedMin) : "—"}</td>
-        <td className="px-2 py-2 text-gray-500 whitespace-nowrap hidden sm:table-cell">{first.readerId !== null ? data.readers.get(first.readerId) ?? "" : ""}</td>
-        <td className="px-4 py-2 text-xs">
-          {status.map(s => (
-            <span key={s} className={`inline-block whitespace-nowrap mr-1 mb-0.5 px-1.5 py-0.5 rounded ${
-              day.flags.length ? "bg-amber-50 text-amber-700" : day.open ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700"
-            }`}>{s}</span>
-          ))}
-        </td>
+      <tr key={emp.id}>
+        <td className="whitespace-nowrap lg:w-[1%]">{person(emp)}</td>
+        {all && <td className="fit text-ink-2">{deptName(emp.departmentId)}</td>}
+        <td className="fit num"><SwipeTime s={first} align /></td>
+        <td className="fit num">{closed ? <SwipeTime s={lastPair.out} align /> : <span className="muted pr-2.5">—</span>}</td>
+        <td className="fit num font-semibold">{day.workedMin > 0 ? hours(day.workedMin) : <span className="muted font-normal">—</span>}</td>
+        <td className="hidden lg:table-cell"><DayLine day={day} until={isLast ? data.ctx.dataUntil : null} labels={lineLabels} /></td>
+        <td className="fit text-ink-2 hidden sm:table-cell">{first.readerId !== null ? data.readers.get(first.readerId) ?? "" : ""}</td>
+        <td className="fit"><StatusBadges day={day} labels={dayStatus(day, data, flagLabel, t("attendance.stillIn"))} /></td>
       </tr>
     )
   }
 
   const absentRow = (list: Employee[], withLabel: boolean) => (
     <tr>
-      <td colSpan={span} className="px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {withLabel && <span className="text-xs text-gray-500 mr-1" title={t("attendance.absentHint")}>{t("attendance.absent")}:</span>}
+      <td colSpan={span}>
+        <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+          {withLabel && <span className="text-xs muted mr-1" title={t("attendance.absentHint")}>{t("attendance.absent")}:</span>}
           {list.map(emp => (
             <Link key={emp.id} href={`/attendance/employees/${emp.id}?month=${month}`}
-              className="text-xs px-2 py-0.5 rounded-full bg-gray-50 border border-gray-200 text-gray-700 hover:border-brand-300 hover:bg-white">
+              className="text-xs px-2 py-0.5 rounded-full bg-surface-2 border border-line text-ink-2 hover:border-line-2 hover:text-ink">
               {emp.name}
             </Link>
           ))}
@@ -174,36 +167,37 @@ function DayView({ data }: { data: Reference }) {
           <GroupToggle value={grouping} onChange={setGrouping} />
         </>}
         right={rows && <>
-          <Chip label={t("attendance.present")} value={present.length} tone="text-green-700" />
-          <Chip label={t("attendance.noOut")} value={noOut} tone="text-amber-700" />
-          <Chip label={absentLabel} value={absent.length} tone="text-gray-700" title={t("attendance.absentHint")} />
+          <Chip label={t("attendance.present")} value={present.length} tone="ok" />
+          <Chip label={t("attendance.noOut")} value={noOut} tone="warn" />
+          <Chip label={absentLabel} value={absent.length} title={t("attendance.absentHint")} />
         </>}
       />
 
-      {error && <p className="text-red-600 text-sm mb-3">{t("attendance.loadError", { error })}</p>}
-      {!rows && !error && <p className="text-gray-500 text-sm">{t("attendance.loading")}</p>}
+      {error && <p className="text-bad text-sm mb-3">{t("attendance.loadError", { error })}</p>}
+      {!rows && !error && <p className="muted text-sm">{t("attendance.loading")}</p>}
 
       {rows && (
         <>
           <OriginLegend {...marks} />
-          {present.length === 0 && absent.length === 0 && <p className="text-gray-500 text-sm">{t("attendance.empty")}</p>}
+          {present.length === 0 && absent.length === 0 && <p className="muted text-sm">{t("attendance.empty")}</p>}
           {(present.length > 0 || absent.length > 0) && (
-            <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
-              <table className="w-full text-sm">
+            <div className="table-wrap">
+              <table className="data">
                 <thead>
-                  <tr className="text-left text-xs text-gray-500 border-b border-gray-200">
-                    <th className="px-4 py-2 font-medium">{t("attendance.employee")}</th>
-                    {all && <th className={th}>{t("attendance.department")}</th>}
-                    <th className={`${th} w-24`}>{t("attendance.in")}</th>
-                    <th className={`${th} w-24`}>{t("attendance.out")}</th>
-                    <th className={`${th} w-20 text-right`}>{t("attendance.hours")}</th>
-                    <th className={`${th} hidden sm:table-cell`}>{t("attendance.location")}</th>
-                    <th className="px-4 py-2 font-medium">{t("attendance.status")}</th>
+                  <tr>
+                    <th>{t("attendance.employee")}</th>
+                    {all && <th>{t("attendance.department")}</th>}
+                    <th className="num"><span className="pr-2.5">{t("attendance.in")}</span></th>
+                    <th className="num"><span className="pr-2.5">{t("attendance.out")}</span></th>
+                    <th className="num">{t("attendance.hours")}</th>
+                    <th className="hidden lg:table-cell"><DayLineHead /></th>
+                    <th className="hidden sm:table-cell">{t("attendance.location")}</th>
+                    <th>{t("attendance.status")}</th>
                   </tr>
                 </thead>
                 {all ? (
                   <>
-                    <tbody className="divide-y divide-gray-100">{present.map(presentRow)}</tbody>
+                    <tbody>{present.map(presentRow)}</tbody>
                     {absent.length > 0 && (
                       <tbody>
                         <GroupRow span={span} name={absentLabel} detail={absent.length} />
@@ -212,7 +206,7 @@ function DayView({ data }: { data: Reference }) {
                     )}
                   </>
                 ) : groups.map(g => (
-                  <tbody key={String(g.id)} className="divide-y divide-gray-100">
+                  <tbody key={String(g.id)}>
                     <GroupRow span={span} name={g.name} detail={<>
                       {t("attendance.present")} {g.present.length}
                       {g.absent.length > 0 && <> · {t("attendance.absent")} {g.absent.length}</>}

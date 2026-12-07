@@ -172,7 +172,8 @@ export function holidayFor(date: string, person: Person, ctx: Context): Holiday 
     ?? null
 }
 
-function isFullDay(code: number, ctx: Context): boolean {
+/** A full-day code such as leave or sick leave: the day counts as that code's length, not as work. */
+export function isFullDay(code: number, ctx: Context): boolean {
   return code >= FULL_DAY_FROM && ctx.codes.has(code)
 }
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-// The only module so far.
+// The app opens on Преглед.
 export default function Home() {
-  redirect("/attendance")
+  redirect("/overview")
 }

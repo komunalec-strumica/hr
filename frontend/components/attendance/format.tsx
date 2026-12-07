@@ -1,14 +1,14 @@
 "use client"
 
-// Shared pieces for the attendance pages: formatting, the period pickers that
-// sit in the header, the toolbar under it, counters, the grouping switch and
-// the department heading row of the grouped tables.
+// Shared pieces for the pages: formatting, the day and month pickers the header
+// shows, the toolbar under it, counters, the grouping switch, the department
+// heading row of the grouped tables, and how a swipe and a day are drawn.
 
 import { useEffect, useState, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useT } from "@/lib/i18n"
 import { ChevronLeft, ChevronRight, Layers, List, Search } from "lucide-react"
-import { addDays, hhmm, isWeekend, weekday, type Day, type DaySwipe, type Flag } from "@/lib/attendance"
+import { addDays, dayStart, hhmm, hours, isWeekend, weekday, type Day, type DaySwipe, type Flag } from "@/lib/attendance"
 import type { Reference } from "@/lib/attendance-data"
 
 /** "2026-11-30" → "30.11.2026" */
@@ -16,14 +16,21 @@ export function formatDate(date: string): string {
   return `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`
 }
 
+/** "2026-11-30" → "30.11" */
+export function shortDate(date: string): string {
+  return `${date.slice(8, 10)}.${date.slice(5, 7)}`
+}
+
 export function useLabels() {
-  const { t, list } = useT()
+  const { t, list, lang } = useT()
   const weekdays = list("attendance.weekdays")
   const months = list("attendance.months")
   return {
     t,
+    lang,
     weekdayShort: (date: string) => weekdays[weekday(date)] ?? "",
     monthLabel: (month: string) => `${months[+month.slice(5, 7) - 1] ?? ""} ${month.slice(0, 4)}`,
+    monthName: (month: string) => months[+month.slice(5, 7) - 1] ?? "",
     flagLabel: (flag: Flag, ref: Reference) =>
       t(`attendance.flags.${flag}`, { h: Math.round(ref.ctx.rules.maxPairMin / 60) }),
   }
@@ -33,6 +40,18 @@ export function shiftMonth(month: string, n: number): string {
   const y = +month.slice(0, 4), m = +month.slice(5, 7) - 1 + n
   const d = new Date(Date.UTC(y, m, 1))
   return d.toISOString().slice(0, 7)
+}
+
+/** This month in the browser's time zone, as "YYYY-MM". */
+export function thisMonth(): string {
+  return new Date().toLocaleDateString("sv-SE").slice(0, 7)
+}
+
+const THIN_SPACE = String.fromCharCode(0x202f)
+
+/** 1 234 567, with thin spaces between the thousands. */
+export function count(n: number): string {
+  return String(Math.round(n)).replace(/[0-9](?=([0-9]{3})+$)/g, m => m + THIN_SPACE)
 }
 
 // ─── Period: from the URL, picked in the header ──────────────────────────────
@@ -49,111 +68,98 @@ export function useMonthParam(max: string | null): string {
   return params.get("month") ?? max ?? new Date().toISOString().slice(0, 7)
 }
 
-const stepBtn = "h-9 w-9 inline-flex items-center justify-center text-gray-500 transition-colors hover:bg-gray-50 hover:text-brand-500 " +
-  "disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-500"
-const periodField = "h-9 px-3 border-x border-gray-200 bg-white text-sm font-medium text-gray-800 tabular-nums " +
-  "focus:outline-none focus:bg-brand-50/60"
+/** Sets one query parameter and keeps the others. */
+function useSetParam(path: string, name: string) {
+  const router = useRouter()
+  const params = useSearchParams()
+  return (value: string) => {
+    const q = new URLSearchParams(params)
+    q.set(name, value)
+    router.replace(`${path}?${q}`)
+  }
+}
 
-/** Previous, the field, next, as one control, with a line under it. */
+/** Previous, the field, next, as one control, with a line under it. Drawn for the header's blue. */
 function Period({ children, caption }: { children: ReactNode; caption?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-1">
-      <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden">{children}</div>
-      {caption && <div className="text-xs text-gray-500 leading-tight text-center">{caption}</div>}
+    <div className="period">
+      <div className="period-box">{children}</div>
+      {caption && <div className="period-caption">{caption}</div>}
     </div>
-  )
-}
-
-export function DayPicker({ date, max, onChange, caption }: {
-  date: string; max: string | null; onChange: (d: string) => void; caption?: ReactNode
-}) {
-  const { t } = useT()
-  return (
-    <Period caption={caption}>
-      <button className={stepBtn} title={t("attendance.prevDay")} onClick={() => onChange(addDays(date, -1))}><ChevronLeft size={16} /></button>
-      <input type="date" className={periodField} value={date} max={max ?? undefined} onChange={e => e.target.value && onChange(e.target.value)} />
-      <button className={stepBtn} title={t("attendance.nextDay")} disabled={!!max && date >= max} onClick={() => onChange(addDays(date, 1))}><ChevronRight size={16} /></button>
-    </Period>
-  )
-}
-
-export function MonthPicker({ month, max, onChange, caption }: {
-  month: string; max: string | null; onChange: (m: string) => void; caption?: ReactNode
-}) {
-  const { t } = useT()
-  return (
-    <Period caption={caption}>
-      <button className={stepBtn} title={t("attendance.prevMonth")} onClick={() => onChange(shiftMonth(month, -1))}><ChevronLeft size={16} /></button>
-      <input type="month" className={periodField} value={month} max={max ?? undefined} onChange={e => e.target.value && onChange(e.target.value)} />
-      <button className={stepBtn} title={t("attendance.nextMonth")} disabled={!!max && month >= max} onClick={() => onChange(shiftMonth(month, 1))}><ChevronRight size={16} /></button>
-    </Period>
   )
 }
 
 /** The day picker for the header: the weekday, a holiday or weekend, and a way back to the last day. */
 export function DayNav({ data, path }: { data: Reference; path: string }) {
   const { t, weekdayShort } = useLabels()
-  const router = useRouter()
   const date = useDateParam(data)
-  const go = (d: string) => router.replace(`${path}?date=${d}`)
+  const go = useSetParam(path, "date")
   const general = data.ctx.holidays.get(date)?.find(h => h.community_id === null)
   const max = data.lastDate
   return (
-    <DayPicker date={date} max={max} onChange={go} caption={
+    <Period caption={
       <>
         <span>{weekdayShort(date)}</span>
-        {general && <span className="text-purple-700"> · {general.description}</span>}
-        {!general && isWeekend(date) && <span className="text-gray-400"> · {t("attendance.weekend")}</span>}
-        {max && date !== max && (
-          <> · <button className="text-brand-400 hover:text-brand-500 hover:underline" onClick={() => go(max)}>{t("attendance.lastDay")} →</button></>
-        )}
+        {general && <span> · {general.description}</span>}
+        {!general && isWeekend(date) && <span> · {t("attendance.weekend")}</span>}
+        {max && date !== max && <> · <button type="button" onClick={() => go(max)}>{t("attendance.lastDay")} →</button></>}
       </>
-    } />
+    }>
+      <button type="button" title={t("attendance.prevDay")} aria-label={t("attendance.prevDay")} onClick={() => go(addDays(date, -1))}><ChevronLeft size={16} /></button>
+      <input type="date" value={date} max={max ?? undefined} aria-label={t("attendance.date")} onChange={e => e.target.value && go(e.target.value)} />
+      <button type="button" title={t("attendance.nextDay")} aria-label={t("attendance.nextDay")} disabled={!!max && date >= max} onClick={() => go(addDays(date, 1))}><ChevronRight size={16} /></button>
+    </Period>
   )
 }
 
 /** The month picker for the header, with the month's name under it. */
 export function MonthNav({ path, max }: { path: string; max: string | null }) {
-  const { monthLabel } = useLabels()
-  const router = useRouter()
+  const { t, monthLabel } = useLabels()
   const month = useMonthParam(max)
-  return <MonthPicker month={month} max={max} onChange={m => router.replace(`${path}?month=${m}`)} caption={monthLabel(month)} />
+  const go = useSetParam(path, "month")
+  return (
+    <Period caption={monthLabel(month)}>
+      <button type="button" title={t("attendance.prevMonth")} aria-label={t("attendance.prevMonth")} onClick={() => go(shiftMonth(month, -1))}><ChevronLeft size={16} /></button>
+      <input type="month" value={month} max={max ?? undefined} aria-label={t("attendance.tabs.month")} onChange={e => e.target.value && go(e.target.value)} />
+      <button type="button" title={t("attendance.nextMonth")} aria-label={t("attendance.nextMonth")} disabled={!!max && month >= max} onClick={() => go(shiftMonth(month, 1))}><ChevronRight size={16} /></button>
+    </Period>
+  )
 }
 
 // ─── Toolbar, counters, grouping ─────────────────────────────────────────────
 
 /**
  * The row under the header: search and filters on the left, counters on the
- * right. The left keeps its natural width, so when both don't fit the counters
- * move to a line of their own, still on the right; on a phone each side wraps
- * within the screen.
+ * right. When both don't fit, the counters move to a line of their own, still
+ * on the right.
  */
 export function Toolbar({ left, right }: { left: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-4">
-      <div className="flex flex-wrap items-center gap-2 grow shrink-0 basis-auto max-w-full">{left}</div>
-      {right && <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 max-w-full ml-auto">{right}</div>}
+    <div className="toolbar">
+      <div>{left}</div>
+      {right && <div>{right}</div>}
     </div>
   )
 }
 
-/** A label and a number. With onClick it filters, and shows when it's on. */
-export function Chip({ label, value, tone = "text-gray-900", title, active, onClick }: {
-  label: string; value: ReactNode; tone?: string; title?: string; active?: boolean; onClick?: () => void
+export type Tone = "ok" | "warn" | "bad" | "info" | "note" | "hot"
+const TONE_DOT: Record<Tone, string> = {
+  ok: "var(--ok)", warn: "var(--warn-line)", bad: "var(--bad)", info: "var(--s1)", note: "var(--note)", hot: "var(--s2)",
+}
+
+/** A label and a number, with a dot for its kind. With onClick it filters, and shows when it's on. */
+export function Chip({ label, value, tone, title, active, onClick }: {
+  label: string; value: ReactNode; tone?: Tone; title?: string; active?: boolean; onClick?: () => void
 }) {
-  const look = `inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm whitespace-nowrap transition-colors ${
-    active ? "border-brand-400 bg-brand-50" : "border-gray-200 bg-white"}`
   const inner = (
     <>
-      <span className={active ? "text-brand-500" : "text-gray-500"}>{label}</span>
-      <span className={`font-semibold tabular-nums ${tone}`}>{value}</span>
+      {tone && <span className="dot" style={{ background: TONE_DOT[tone] }} />}
+      <span>{label}</span>
+      <b>{value}</b>
     </>
   )
-  if (!onClick) return <div className={look} title={title}>{inner}</div>
-  return (
-    <button type="button" className={`${look} ${active ? "" : "hover:border-gray-300 hover:bg-gray-50"}`} title={title}
-      aria-pressed={!!active} onClick={onClick}>{inner}</button>
-  )
+  if (!onClick) return <div className="chip" title={title}>{inner}</div>
+  return <button type="button" className="chip" title={title} aria-pressed={!!active} onClick={onClick}>{inner}</button>
 }
 
 export type Grouping = "department" | "all"
@@ -177,17 +183,10 @@ export function useGrouping(): [Grouping, (g: Grouping) => void] {
 
 export function GroupToggle({ value, onChange }: { value: Grouping; onChange: (g: Grouping) => void }) {
   const { t } = useT()
-  const option = (g: Grouping, icon: ReactNode, label: string) => (
-    <button type="button" aria-pressed={value === g} onClick={() => onChange(g)}
-      className={`h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md text-sm whitespace-nowrap transition-colors ${
-        value === g ? "bg-white text-brand-500 font-medium shadow-sm" : "text-gray-600 hover:text-gray-900"}`}>
-      {icon}{label}
-    </button>
-  )
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-lg bg-gray-100 p-1" role="group">
-      {option("department", <Layers size={14} />, t("attendance.byDepartment"))}
-      {option("all", <List size={14} />, t("attendance.allTogether"))}
+    <div className="seg" role="group">
+      <button type="button" aria-pressed={value === "department"} onClick={() => onChange("department")}><Layers size={14} />{t("attendance.byDepartment")}</button>
+      <button type="button" aria-pressed={value === "all"} onClick={() => onChange("all")}><List size={14} />{t("attendance.allTogether")}</button>
     </div>
   )
 }
@@ -195,12 +194,9 @@ export function GroupToggle({ value, onChange }: { value: Grouping; onChange: (g
 /** The heading row of one group in a grouped table, across every column. */
 export function GroupRow({ span, name, detail }: { span: number; name: string; detail?: ReactNode }) {
   return (
-    <tr className="bg-gray-50 border-t border-gray-200">
-      <th colSpan={span} scope="colgroup" className="px-4 py-2 text-left font-normal">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wide text-brand-500">{name}</span>
-          {detail && <span className="text-xs text-gray-500 tabular-nums">{detail}</span>}
-        </div>
+    <tr>
+      <th colSpan={span} scope="colgroup" className="group">
+        <div><b>{name}</b>{detail && <span>{detail}</span>}</div>
       </th>
     </tr>
   )
@@ -208,22 +204,21 @@ export function GroupRow({ span, name, detail }: { span: number; name: string; d
 
 // ─── Swipes ──────────────────────────────────────────────────────────────────
 
-const DOT: Record<"typed" | "pending", string> = { typed: "bg-amber-500", pending: "bg-sky-500" }
+const DOT: Record<"typed" | "pending", string> = { typed: "var(--warn-line)", pending: "var(--s1)" }
 
 /**
- * A swipe's time. One typed into Infogater is underlined in amber with an
- * amber dot; one that is still only on the reader gets a sky-blue dot. The
- * title says which.
+ * A swipe's time. One typed into Infogater is underlined with an amber dot;
+ * one that is still only on the reader gets a blue dot. The title says which.
+ * In a column of times, `align` keeps room for the dot on every row, so the
+ * digits line up.
  */
-export function SwipeTime({ s }: { s: DaySwipe }) {
+export function SwipeTime({ s, align }: { s: DaySwipe; align?: boolean }) {
   const { t } = useT()
-  if (!s.flag) return <>{hhmm(s.t)}</>
+  if (!s.flag) return align ? <span className="inline-flex items-center gap-1">{hhmm(s.t)}<span className="inline-block w-1.5" aria-hidden /></span> : <>{hhmm(s.t)}</>
   return (
     <span className="inline-flex items-center gap-1" title={t(`attendance.origin.${s.flag}`)}>
-      <span className={s.flag === "typed" ? "text-amber-800 underline decoration-amber-400 decoration-dotted underline-offset-2" : ""}>
-        {hhmm(s.t)}
-      </span>
-      <span className={`inline-block w-1.5 h-1.5 rounded-full ${DOT[s.flag]}`} aria-hidden />
+      <span className={s.flag === "typed" ? "text-warn underline decoration-dotted underline-offset-2" : ""}>{hhmm(s.t)}</span>
+      <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: DOT[s.flag] }} aria-hidden />
     </span>
   )
 }
@@ -233,9 +228,9 @@ export function OriginLegend({ typed, pending }: { typed: boolean; pending: bool
   const { t } = useT()
   if (!typed && !pending) return null
   return (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mb-3">
-      {typed && <span className="inline-flex items-center gap-1.5"><span className={`w-1.5 h-1.5 rounded-full ${DOT.typed}`} />{t("attendance.origin.typed")}</span>}
-      {pending && <span className="inline-flex items-center gap-1.5"><span className={`w-1.5 h-1.5 rounded-full ${DOT.pending}`} />{t("attendance.origin.pending")}</span>}
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3 mb-2.5">
+      {typed && <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full" style={{ background: DOT.typed }} />{t("attendance.origin.typed")}</span>}
+      {pending && <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full" style={{ background: DOT.pending }} />{t("attendance.origin.pending")}</span>}
     </p>
   )
 }
@@ -259,9 +254,57 @@ export function dayStatus(day: Day, ref: Reference, flagLabel: (f: Flag, r: Refe
   return out
 }
 
-// ─── Filters ─────────────────────────────────────────────────────────────────
+/** A day's status as badges: amber for a flag, green for still at work, blue for a full-day code. */
+export function StatusBadges({ day, labels }: { day: Day | undefined; labels: string[] }) {
+  const kind = day?.flags.length ? "warn" : day?.open ? "ok" : day ? "info" : ""
+  return <>{labels.map(s => <span key={s} className={`badge ${kind} mr-1`}>{s}</span>)}</>
+}
 
-const input = "h-9 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+// ─── A day as a strip ────────────────────────────────────────────────────────
+
+const LINE_FROM = 4 * 60, LINE_SPAN = 20 * 60          // 04:00 to 24:00
+const LINE_TICKS = [6, 10, 14, 18, 22]
+const linePos = (min: number) => Math.max(0, Math.min(100, (min - LINE_FROM) / LINE_SPAN * 100))
+
+/** The hours over the DayLine column. */
+export function DayLineHead() {
+  return (
+    <div className="dayline-head" aria-hidden>
+      {LINE_TICKS.map(h => <span key={h} style={{ left: `${linePos(h * 60)}%` }}>{String(h).padStart(2, "0")}</span>)}
+    </div>
+  )
+}
+
+/**
+ * One person's day from 04:00 to midnight: each in–out pair is a segment, a
+ * full-day code a gray one, a swipe without a partner a dot, and an arrival
+ * that may still be at work fades out at the time the data was taken.
+ */
+export function DayLine({ day, until, labels }: { day: Day; until: number | null; labels: { noOut: string; stillIn: string } }) {
+  const base = dayStart(day.date)
+  const at = (t: number) => linePos(t - base)
+  return (
+    <div className="dayline">
+      <span className="rail" />
+      {LINE_TICKS.map(h => <span key={h} className="tick" style={{ left: `${linePos(h * 60)}%` }} />)}
+      {day.pairs.map((p, k) => (
+        <span key={`p${k}`} className={`seg-in ${p.fullDay ? "leave" : ""}`}
+          style={{ left: `${at(p.in.t)}%`, width: `${Math.max(0, at(p.out.t) - at(p.in.t))}%` }}
+          data-tip={`${hhmm(p.in.t)}–${hhmm(p.out.t)}\n${hours(p.out.t - p.in.t)}`} />
+      ))}
+      {day.singles.map((s, k) => {
+        const last = s === day.swipes[day.swipes.length - 1]
+        if (day.open && last && until !== null && until > s.t) {
+          return <span key={`s${k}`} className="seg-in open" style={{ left: `${at(s.t)}%`, width: `${Math.max(0, at(until) - at(s.t))}%` }}
+            data-tip={`${hhmm(s.t)}\n${labels.stillIn}`} />
+        }
+        return <span key={`s${k}`} className="dot" style={{ left: `${at(s.t)}%` }} data-tip={`${hhmm(s.t)}\n${labels.noOut}`} />
+      })}
+    </div>
+  )
+}
+
+// ─── Filters ─────────────────────────────────────────────────────────────────
 
 export function DepartmentSelect({ data, value, onChange, only }: {
   data: Reference; value: string; onChange: (v: string) => void; only?: Set<number | null>
@@ -271,20 +314,20 @@ export function DepartmentSelect({ data, value, onChange, only }: {
     .filter(([id]) => !only || only.has(id))
     .sort((a, b) => a[1].localeCompare(b[1], "mk"))
   return (
-    <select className={input} value={value} onChange={e => onChange(e.target.value)}>
+    <select className="field" value={value} aria-label={t("attendance.department")} onChange={e => onChange(e.target.value)}>
       <option value="">{t("attendance.allDepartments")}</option>
       {list.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}
     </select>
   )
 }
 
-export function NameSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function NameSearch({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const { t } = useT()
   return (
-    <div className="relative flex-1 min-w-[180px] max-w-xs">
-      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-      <input value={value} onChange={e => onChange(e.target.value)} placeholder={t("attendance.searchName")}
-        className={`${input} w-full pl-8`} />
+    <div className="relative w-[260px] max-w-full">
+      <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+      <input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder ?? t("attendance.searchName")}
+        className="field w-full !pl-8" />
     </div>
   )
 }

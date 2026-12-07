@@ -2,16 +2,17 @@ import { Suspense, type ReactNode } from "react"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import AppHeader from "@/components/AppHeader"
-import { canView } from "@/lib/access"
+import TipLayer from "@/components/TipLayer"
+import { canManage, canView } from "@/lib/access"
 import { LangProvider } from "@/lib/i18n"
 import { LANG_COOKIE, translate, type Lang } from "@/lib/strings"
 import { createSystemClient } from "@/lib/supabase/system-server"
 
 export const dynamic = "force-dynamic"
 
-// Everything under /attendance: signed in and on infogater.viewers. The login
-// already turns away people not on the list; this catches anyone removed since.
-export default async function AttendanceLayout({ children }: { children: ReactNode }) {
+// Every page of the app: signed in and on infogater.viewers. The login already
+// turns away people not on the list; this catches anyone removed since.
+export default async function AppLayout({ children }: { children: ReactNode }) {
   const system = await createSystemClient()
   const { data: { user } } = await system.auth.getUser()
   if (!user) redirect("/login")
@@ -25,22 +26,25 @@ export default async function AttendanceLayout({ children }: { children: ReactNo
     console.error(e)
     allowed = null
   }
+  // Only decides whether the menu shows Пристап. The database checks again on every call.
+  const manage = allowed === true && await canManage(system)
 
   return (
     <LangProvider lang={lang}>
-      <div className="min-h-screen bg-gray-50" lang={lang}>
+      <div className="hr-app" lang={lang}>
         <Suspense>
-          <AppHeader email={user.email ?? ""} />
+          <AppHeader email={user.email ?? ""} allowed={allowed === true} manage={manage} />
         </Suspense>
-        <main className="max-w-7xl mx-auto px-4 py-5 sm:px-6 sm:py-6">
+        <main className="hr-main">
           {allowed === true && children}
           {allowed === false && (
-            <p className="bg-white border border-gray-200 rounded-xl p-6 text-sm text-gray-600">{translate(lang, "app.noAccess")}</p>
+            <div className="page"><p className="panel text-sm text-ink-2">{translate(lang, "app.noAccess")}</p></div>
           )}
           {allowed === null && (
-            <p className="text-sm text-red-600">{translate(lang, "attendance.loadError", { error: "can_view" })}</p>
+            <div className="page"><p className="text-sm text-bad">{translate(lang, "attendance.loadError", { error: "can_view" })}</p></div>
           )}
         </main>
+        <TipLayer />
       </div>
     </LangProvider>
   )

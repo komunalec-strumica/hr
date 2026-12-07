@@ -13,6 +13,19 @@ export async function canView(system: SupabaseClient): Promise<boolean> {
   return data === true
 }
 
+// Whether this person keeps the list: they may add and remove viewers on
+// /access. Set in SQL only (infogater.viewers.can_manage). A failure reads as
+// "no", so it can hide the menu item but never open the page: the database
+// checks again on every call.
+export async function canManage(system: SupabaseClient): Promise<boolean> {
+  const { data, error } = await system.schema("infogater").rpc("can_manage")
+  if (error) {
+    console.error(`can_manage: ${error.message}`)
+    return false
+  }
+  return data === true
+}
+
 // Where to send someone who has just proved who they are. People not on the
 // list are signed straight back out.
 export async function admit(system: SupabaseClient, req: NextRequest, fail: (code: string) => NextResponse) {
@@ -29,5 +42,5 @@ export async function admit(system: SupabaseClient, req: NextRequest, fail: (cod
     return fail("no_access")
   }
 
-  return NextResponse.redirect(new URL("/attendance", req.url), 303)
+  return NextResponse.redirect(new URL("/overview", req.url), 303)
 }

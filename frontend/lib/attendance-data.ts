@@ -9,6 +9,7 @@ import {
   addDays, buildContext, byEmployee, computeDays, datesBetween, monthBounds,
   type Context, type Day, type Holiday, type Person, type Setting, type Swipe, type SwipeFlag, type WorkCode,
 } from "@/lib/attendance"
+import type { PersonDays } from "@/lib/analytics"
 
 export interface Employee extends Person {
   persNo: number | null
@@ -160,6 +161,58 @@ export async function logExport(detail: Record<string, unknown>): Promise<void> 
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(detail),
+  })
+}
+
+// ─── Everyone over a range ───────────────────────────────────────────────────
+
+/**
+ * Each employee's computed days for swipes from `from` through `to` (dates,
+ * inclusive, at most 62 days apart), for everyone with a swipe in the range.
+ * Callers ask for a day either side of what they show, for night shifts across
+ * the edges.
+ */
+export async function loadPeopleDays(data: Reference, from: string, to: string): Promise<PersonDays<Employee>[]> {
+  const swipes = await loadSwipes(from, to)
+  const out: PersonDays<Employee>[] = []
+  for (const [id, list] of Array.from(byEmployee(swipes))) {
+    const emp = data.employeeById.get(id)
+    if (emp) out.push({ emp, days: computeDays(list, emp, data.ctx) })
+  }
+  return out
+}
+
+// ─── Who may use the app ─────────────────────────────────────────────────────
+
+export interface AccessPerson {
+  id: string
+  email: string
+  name: string | null
+  viewer: boolean
+  manager: boolean
+  since: string | null            // when they were put on the list
+  lastSeen: string | null         // when they last read anything in the app
+}
+
+export interface AccessEvent { at: string; action: "grant" | "revoke"; by: string | null; user: string | null }
+
+/** Every System login with whether it may use the app, and the last changes to the list. Managers only. */
+export async function loadAccess(): Promise<{ people: AccessPerson[]; history: AccessEvent[] }> {
+  const raw = await request<{
+    people: { id: string; email: string; name: string | null; viewer: boolean; manager: boolean; since: string | null; last_seen: string | null }[]
+    history: { at: string; action: "grant" | "revoke"; by_email: string | null; user_email: string | null }[]
+  }>("/api/access")
+  return {
+    people: raw.people.map(p => ({ id: p.id, email: p.email, name: p.name, viewer: p.viewer, manager: p.manager, since: p.since, lastSeen: p.last_seen })),
+    history: raw.history.map(h => ({ at: h.at, action: h.action, by: h.by_email, user: h.user_email })),
+  }
+}
+
+export async function setAccess(user: string, allowed: boolean): Promise<void> {
+  await request("/api/access", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user, allowed }),
   })
 }
 
