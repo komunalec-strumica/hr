@@ -1,8 +1,8 @@
 "use client"
 
-// Frame for the attendance pages: title, tabs, when the data was taken and the
-// "indicative" notice. Access is checked by app/attendance/layout.tsx and by
-// the database on every read.
+// Frame for the attendance pages: title, tabs and when the data was taken.
+// Access is checked by app/attendance/layout.tsx and by the database on every
+// read.
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -36,7 +36,6 @@ export default function AttendanceShell({ children }: { children: (ref: Referenc
             {t("attendance.source")} · {ref?.dataUntil
               ? t("attendance.dataUntil", { when: `${formatDate(ref.dataUntil.slice(0, 10))} ${ref.dataUntil.slice(11, 16)}` })
               : ref ? t("attendance.noData") : "…"}
-            {" · "}<span className="text-amber-700">{t("attendance.indicative")}</span>
           </p>
         </div>
         <nav className="flex gap-1 bg-gray-100 rounded-lg p-1 self-start sm:self-auto">

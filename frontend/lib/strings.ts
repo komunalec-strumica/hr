@@ -20,7 +20,6 @@ export const STRINGS = {
       "source": "Од Infogater",
       "dataUntil": "податоци до {{when}}",
       "noData": "нема увезени податоци",
-      "indicative": "Часовите се индикативни, не за плата.",
       "loadError": "Податоците не се вчитаа: {{error}}",
       "tabs": {
         "day": "Ден",
@@ -143,7 +142,6 @@ export const STRINGS = {
       "source": "From Infogater",
       "dataUntil": "data up to {{when}}",
       "noData": "no data imported",
-      "indicative": "Hours are indicative, not for payroll.",
       "loadError": "The data didn't load: {{error}}",
       "tabs": {
         "day": "Day",
