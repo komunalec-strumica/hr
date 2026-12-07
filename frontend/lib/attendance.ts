@@ -33,11 +33,15 @@ export interface Holiday {
 
 export interface Setting { source_id: number; value: number }
 
+/** typed: typed into Infogater, not from a reader. pending: on a reader, not yet downloaded by Infogater. */
+export type SwipeFlag = "typed" | "pending"
+
 export interface Swipe {
   employeeId: number
   at: string                    // "YYYY-MM-DDTHH:MM:SS", local
   code: number | null
   readerId: number | null
+  flag?: SwipeFlag | null
 }
 
 export interface Person {
@@ -195,7 +199,7 @@ function pickShift(first: { t: number; code: number }, ctx: Context): WorkCode |
 
 export type Flag = "missing" | "too_long" | "unknown_code"
 
-export interface DaySwipe { t: number; code: number; readerId: number | null }
+export interface DaySwipe { t: number; code: number; readerId: number | null; flag?: SwipeFlag | null }
 
 export interface DayPair {
   in: DaySwipe
@@ -237,7 +241,7 @@ type Item =
  */
 export function computeDays(swipes: Swipe[], person: Person, ctx: Context): Map<string, Day> {
   const pts: DaySwipe[] = swipes
-    .map(s => ({ t: toMin(s.at), code: s.code ?? 0, readerId: s.readerId }))
+    .map(s => ({ t: toMin(s.at), code: s.code ?? 0, readerId: s.readerId, flag: s.flag ?? null }))
     .sort((x, y) => x.t - y.t)
 
   const items: Item[] = []

@@ -9,7 +9,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
 import {
-  DayPicker, DepartmentSelect, NameSearch, dayStatus, formatDate, matchesName, useLabels,
+  DayPicker, DepartmentSelect, NameSearch, OriginLegend, SwipeTime, dayStatus, formatDate, matchesName, useLabels,
 } from "@/components/attendance/format"
 import { addDays, byEmployee, computeDays, hhmm, hours, isWeekend, type Day } from "@/lib/attendance"
 import { loadRecent, loadSwipes, type Employee, type Reference } from "@/lib/attendance-data"
@@ -101,6 +101,20 @@ function DayView({ data }: { data: Reference }) {
     return { present, noOut, absent }
   }, [groups])
 
+  // Only the swipes the table shows: the first arrival and a closing departure.
+  const marks = useMemo(() => {
+    let typed = false, pending = false
+    for (const { day } of rows ?? []) {
+      const lastPair = day.pairs[day.pairs.length - 1]
+      const shown = [day.swipes[0]]
+      if (lastPair && lastPair.out === day.swipes[day.swipes.length - 1]) shown.push(lastPair.out)
+      for (const s of shown) {
+        if (s.flag === "typed") typed = true
+        else if (s.flag === "pending") pending = true
+      }
+    }
+    return { typed, pending }
+  }, [rows])
   const general = data.ctx.holidays.get(date)?.find(h => h.community_id === null)
   const isLast = date === data.lastDate
   const departmentsSeen = useMemo(() => new Set<number | null>([
@@ -138,6 +152,7 @@ function DayView({ data }: { data: Reference }) {
             />
           </div>
 
+          <OriginLegend {...marks} />
           {groups.length === 0 && <p className="text-gray-500 text-sm">{t("attendance.empty")}</p>}
 
           <div className="space-y-4">
@@ -176,8 +191,8 @@ function DayView({ data }: { data: Reference }) {
                                   {emp.name}
                                 </Link>
                               </td>
-                              <td className="px-2 py-2 tabular-nums">{hhmm(first.t)}</td>
-                              <td className="px-2 py-2 tabular-nums">{closed ? hhmm(lastPair.out.t) : "—"}</td>
+                              <td className="px-2 py-2 tabular-nums"><SwipeTime s={first} /></td>
+                              <td className="px-2 py-2 tabular-nums">{closed ? <SwipeTime s={lastPair.out} /> : "—"}</td>
                               <td className="px-2 py-2 tabular-nums text-right">{day.workedMin > 0 ? hours(day.workedMin) : "—"}</td>
                               <td className="px-2 py-2 text-gray-500 hidden sm:table-cell">{first.readerId !== null ? data.readers.get(first.readerId) ?? "" : ""}</td>
                               <td className="px-4 py-2 text-xs">

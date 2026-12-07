@@ -9,7 +9,7 @@ import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import AttendanceShell from "@/components/attendance/AttendanceShell"
-import { MonthPicker, dayStatus, formatDate, useLabels } from "@/components/attendance/format"
+import { MonthPicker, OriginLegend, SwipeTime, dayStatus, flagsIn, formatDate, useLabels } from "@/components/attendance/format"
 import {
   FULL_DAY_FROM, addDays, computeDays, datesBetween, hhmm, holidayFor, hours, isWeekend, monthBounds, totals,
   type Day,
@@ -51,6 +51,7 @@ function EmployeeMonth({ data }: { data: Reference }) {
   const dates = useMemo(() => datesBetween(first, last), [first, last])
   const countUntil = data.lastDate ? addDays(data.lastDate, -1) : null
   const tot = useMemo(() => days && emp ? totals(days, dates, emp, data.ctx, countUntil) : null, [days, dates, emp, data, countUntil])
+  const marks = useMemo(() => days ? flagsIn(Array.from(days.values()).filter(d => d.date >= first && d.date <= last)) : null, [days, first, last])
 
   if (!emp) return <p className="text-gray-500 text-sm">{t("attendance.notFound")}</p>
 
@@ -97,7 +98,8 @@ function EmployeeMonth({ data }: { data: Reference }) {
               {fullDayCodes.filter(c => tot.fullDays[c.code]).map(c => `${c.description}: ${tot.fullDays[c.code]}`).join(" · ")}
             </p>
           )}
-          <p className="text-xs text-gray-500 mb-4">{t("attendance.monthHint")}</p>
+          <p className={`text-xs text-gray-500 ${marks?.typed || marks?.pending ? "mb-1" : "mb-4"}`}>{t("attendance.monthHint")}</p>
+          {marks && <OriginLegend {...marks} />}
 
           <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
             <table className="w-full text-sm">
@@ -127,7 +129,7 @@ function EmployeeMonth({ data }: { data: Reference }) {
                       <td className="px-2 py-2 tabular-nums text-gray-700">
                         {day?.swipes.map((s, k) => (
                           <span key={k} className="inline-block mr-2" title={s.readerId !== null ? data.readers.get(s.readerId) : undefined}>
-                            {hhmm(s.t)}{s.code !== 0 && <span className="text-xs text-blue-700"> {codeName(s.code)}</span>}
+                            <SwipeTime s={s} />{s.code !== 0 && <span className="text-xs text-blue-700"> {codeName(s.code)}</span>}
                           </span>
                         ))}
                         {day && day.pairs.some(p => !p.fullDay && (p.from !== p.in.t || p.to !== p.out.t)) && (

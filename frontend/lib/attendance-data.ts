@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react"
 import {
   addDays, buildContext, byEmployee, computeDays, datesBetween, monthBounds,
-  type Context, type Day, type Holiday, type Person, type Setting, type Swipe, type WorkCode,
+  type Context, type Day, type Holiday, type Person, type Setting, type Swipe, type SwipeFlag, type WorkCode,
 } from "@/lib/attendance"
 
 export interface Employee extends Person {
@@ -26,7 +26,7 @@ export interface Reference {
   readers: Map<number, string>
   codes: WorkCode[]
   ctx: Context
-  dataUntil: string | null      // "YYYY-MM-DD HH:MM:SS", local: Infogater's clock when the newest data was read
+  dataUntil: string | null      // "YYYY-MM-DD HH:MM:SS", local: when the readers were last read (or, before that, Infogater)
   lastDate: string | null       // the date of dataUntil
 }
 
@@ -104,12 +104,16 @@ export function useReference(): { ref: Reference | null; error: string | null } 
 
 // ─── Swipes ──────────────────────────────────────────────────────────────────
 
-/** Counted swipes from `from` through `to` (dates, inclusive), for everyone or one person. */
+/**
+ * Counted swipes from `from` through `to` (dates, inclusive), for everyone or
+ * one person: Infogater's, plus reader swipes Infogater hasn't downloaded yet
+ * (flag "pending"). Swipes typed into Infogater carry flag "typed".
+ */
 export async function loadSwipes(from: string, to: string, employeeId?: number): Promise<Swipe[]> {
   const q = new URLSearchParams({ from, to })
   if (employeeId !== undefined) q.set("employee", String(employeeId))
-  const rows = await request<[number, string, number | null, number | null][]>(`/api/attendance/swipes?${q}`)
-  return rows.map(([e, at, code, readerId]) => ({ employeeId: e, at, code, readerId }))
+  const rows = await request<[number, string, number | null, number | null, SwipeFlag | null | undefined][]>(`/api/attendance/swipes?${q}`)
+  return rows.map(([e, at, code, readerId, flag]) => ({ employeeId: e, at, code, readerId, flag: flag ?? null }))
 }
 
 /** Employees who swiped on a day in the `days` days before `date`. */
@@ -120,15 +124,19 @@ export async function loadRecent(date: string, days = 30): Promise<Set<number>> 
 
 // ─── Changes ─────────────────────────────────────────────────────────────────
 
-export type ChangeKind = "changed" | "deleted" | "restored"
+export type ChangeKind = "changed" | "deleted" | "restored" | "added" | "missing"
 export type ChangeField = "employee_id" | "swiped_at" | "code" | "reader_id" | "card_no" | "note" | "link_id"
 
-/** A swipe the sync found edited, deleted or restored in Infogater. */
+/**
+ * A swipe the sync found edited, deleted, restored or typed in Infogater
+ * ("added"), or a reader swipe that never reached Infogater ("missing", no
+ * sourceId).
+ */
 export interface SwipeChange {
   id: number
   foundAt: string                 // "YYYY-MM-DDTHH:MM:SS", local: when the sync found it
   kind: ChangeKind
-  sourceId: number
+  sourceId: number | null
   employeeId: number | null       // before the change
   swipedAt: string                // before the change, local
   old: Partial<Record<ChangeField, string | number | null>>
@@ -138,7 +146,7 @@ export interface SwipeChange {
 /** Changes found from `from` through `to` (dates, inclusive), newest first. */
 export async function loadChanges(from: string, to: string): Promise<SwipeChange[]> {
   const rows = await request<{
-    id: number; found_at: string; kind: ChangeKind; source_id: number; employee_id: number | null
+    id: number; found_at: string; kind: ChangeKind; source_id: number | null; employee_id: number | null
     swiped_at: string; old: SwipeChange["old"]; new: SwipeChange["new"]
   }[]>(`/api/attendance/changes?${new URLSearchParams({ from, to })}`)
   return rows.map(r => ({

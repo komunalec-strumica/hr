@@ -4,7 +4,7 @@ Management's HR app at `hr.komunalec-strumica.com.mk`. For now it holds one modu
 
 **This repo holds code only.** Names, ЕМБГ, swipes and exports never go in git. The `.gitignore` denies by default, so only `frontend/` and a few listed files can be staged.
 
-The plan, the source tables, the calculation rules and the import live in the parent repo (`komunalec-strumica`): `directives/infogater-integration.md`, `execution/infogater_export.ps1`, `execution/infogater_import.py`, and the migrations `125_infogater.sql` and `126_infogater_pages.sql` under `products/system/supabase/migrations/`.
+The plan, the source tables, the calculation rules and the import live in the parent repo (`komunalec-strumica`): `directives/infogater-integration.md`, `execution/infogater_export.ps1`, `execution/infogater_import.py`, and the migrations `125_infogater.sql` to `132_infogater_origin_margin.sql` under `products/system/supabase/migrations/`.
 
 ## How it works
 
@@ -15,6 +15,7 @@ The plan, the source tables, the calculation rules and the import live in the pa
 - **Enforcement:** the site reads with the signed-in person's own token and holds no service role key. The database decides what each token can read: RLS on every table, and swipes only through `infogater.swipes_between()`, which checks the list.
 - **Audit:** every read of swipes or of their change history, and every Excel download, writes a row to `infogater.access_log` (who, when, what range). Viewers can read the log.
 - **Data flow:** the pages call the app's own routes under `/api/attendance/` (`reference`, `swipes`, `recent`, `changes`, `export`), which call the database with the person's token. The browser computes the days and totals with `lib/attendance.ts`.
+- **Freshness:** the sync job on SERVERFIN reads the two card readers every 5 minutes, so `swipes_between()` returns Infogater's swipes plus the reader swipes Infogater hasn't downloaded yet (fifth element `"pending"`), and "data up to" is when the readers were last read (`infogater.readers_until()`). Swipes typed into Infogater rather than read from a reader carry `"typed"`. The pages mark both with a dot (`SwipeTime` in `components/attendance/format.tsx`).
 - **Language:** Macedonian by default, English in parallel. Every label is in `lib/strings.ts`, and the choice is kept in the `hr-lang` cookie.
 
 ## Pages
@@ -25,7 +26,7 @@ The plan, the source tables, the calculation rules and the import live in the pa
 | `/attendance/month?month=` | Indicative monthly totals per employee, with an Excel download |
 | `/attendance/flags?month=` | Days to check in Infogater: a missing swipe, a pair too long to count, an unknown code |
 | `/attendance/employees/[id]?month=` | One employee's month: every swipe, the rounded pairs, the status of each day |
-| `/attendance/changes?month=` | Swipes someone edited, deleted or restored in Infogater, as the nightly sync found them, with the values before and after (`infogater.swipe_changes_between()`) |
+| `/attendance/changes?month=` | Swipes someone edited, deleted or restored in Infogater, as the nightly sync found them, with the values before and after; swipes typed into Infogater; reader swipes that never reached Infogater (`infogater.swipe_changes_between()`) |
 
 ## The calculation
 

@@ -4,7 +4,7 @@
 
 import { useT } from "@/lib/i18n"
 import { ChevronLeft, ChevronRight, Search } from "lucide-react"
-import { addDays, weekday, type Day, type Flag } from "@/lib/attendance"
+import { addDays, hhmm, weekday, type Day, type DaySwipe, type Flag } from "@/lib/attendance"
 import type { Reference } from "@/lib/attendance-data"
 
 /** "2026-11-30" → "30.11.2026" */
@@ -29,6 +29,48 @@ export function shiftMonth(month: string, n: number): string {
   const y = +month.slice(0, 4), m = +month.slice(5, 7) - 1 + n
   const d = new Date(Date.UTC(y, m, 1))
   return d.toISOString().slice(0, 7)
+}
+
+const DOT: Record<"typed" | "pending", string> = { typed: "bg-amber-500", pending: "bg-sky-500" }
+
+/**
+ * A swipe's time. One typed into Infogater is underlined in amber with an
+ * amber dot; one that is still only on the reader gets a sky-blue dot. The
+ * title says which.
+ */
+export function SwipeTime({ s }: { s: DaySwipe }) {
+  const { t } = useT()
+  if (!s.flag) return <>{hhmm(s.t)}</>
+  return (
+    <span className="inline-flex items-center gap-1" title={t(`attendance.origin.${s.flag}`)}>
+      <span className={s.flag === "typed" ? "text-amber-800 underline decoration-amber-400 decoration-dotted underline-offset-2" : ""}>
+        {hhmm(s.t)}
+      </span>
+      <span className={`inline-block w-1.5 h-1.5 rounded-full ${DOT[s.flag]}`} aria-hidden />
+    </span>
+  )
+}
+
+/** The key to SwipeTime's dots, for the ones that appear. */
+export function OriginLegend({ typed, pending }: { typed: boolean; pending: boolean }) {
+  const { t } = useT()
+  if (!typed && !pending) return null
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mb-3">
+      {typed && <span className="inline-flex items-center gap-1.5"><span className={`w-1.5 h-1.5 rounded-full ${DOT.typed}`} />{t("attendance.origin.typed")}</span>}
+      {pending && <span className="inline-flex items-center gap-1.5"><span className={`w-1.5 h-1.5 rounded-full ${DOT.pending}`} />{t("attendance.origin.pending")}</span>}
+    </p>
+  )
+}
+
+/** Which flags occur among these days' swipes. */
+export function flagsIn(days: Iterable<Day>): { typed: boolean; pending: boolean } {
+  let typed = false, pending = false
+  for (const d of Array.from(days)) for (const s of d.swipes) {
+    if (s.flag === "typed") typed = true
+    else if (s.flag === "pending") pending = true
+  }
+  return { typed, pending }
 }
 
 /** Status text for one day: full-day code, flags, or "at work". */

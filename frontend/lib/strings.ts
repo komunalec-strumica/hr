@@ -17,7 +17,7 @@ export const STRINGS = {
     },
     "attendance": {
       "title": "Работно време",
-      "source": "Од Infogater",
+      "source": "Од Infogater и читачите",
       "dataUntil": "податоци до {{when}}",
       "noData": "нема увезени податоци",
       "loadError": "Податоците не се вчитаа: {{error}}",
@@ -104,8 +104,12 @@ export const STRINGS = {
       "rounded": "заокружено",
       "officialExit": "службен излез",
       "exportFailed": "Преземањето не успеа: {{error}}",
+      "origin": {
+        "typed": "Внесено рачно во Infogater, не е од читач",
+        "pending": "Од читачот, Infogater уште не го презел"
+      },
       "changes": {
-        "hint": "Отчитувања што некој ги изменил или избришал во Infogater, со вредноста пред и по промената. Секоја ноќ синхронизацијата ги споредува сите отчитувања со Infogater; датумот е кога промената е пронајдена, не кога е направена.",
+        "hint": "Отчитувања што некој ги изменил, избришал или рачно внел во Infogater, и отчитувања од читачите што не стигнале во Infogater. Изменетите и избришаните се пронаоѓаат секоја ноќ, рачно внесените и тие што недостасуваат по секое преземање од читачите; датумот е кога промената е пронајдена, не кога е направена.",
         "empty": "Нема пронајдени промени во овој месец.",
         "all": "Сите промени",
         "found": "Пронајдено",
@@ -114,7 +118,9 @@ export const STRINGS = {
         "kind": {
           "changed": "Изменето",
           "deleted": "Избришано во Infogater",
-          "restored": "Вратено во Infogater"
+          "restored": "Вратено во Infogater",
+          "added": "Внесено рачно во Infogater",
+          "missing": "Од читач, го нема во Infogater"
         },
         "field": {
           "employee_id": "Вработен",
@@ -139,7 +145,7 @@ export const STRINGS = {
     },
     "attendance": {
       "title": "Working time",
-      "source": "From Infogater",
+      "source": "From Infogater and the card readers",
       "dataUntil": "data up to {{when}}",
       "noData": "no data imported",
       "loadError": "The data didn't load: {{error}}",
@@ -226,8 +232,12 @@ export const STRINGS = {
       "rounded": "rounded",
       "officialExit": "official exit",
       "exportFailed": "The download failed: {{error}}",
+      "origin": {
+        "typed": "Typed into Infogater, not from a reader",
+        "pending": "On the reader, not yet downloaded by Infogater"
+      },
       "changes": {
-        "hint": "Swipes someone edited or deleted in Infogater, with the value before and after the change. Every night the sync compares all swipes with Infogater; the date is when the change was found, not when it was made.",
+        "hint": "Swipes someone edited, deleted or typed into Infogater, and reader swipes that never reached Infogater. Edits and deletions are found every night, typed and missing swipes after each download from the readers; the date is when the change was found, not when it was made.",
         "empty": "No changes found in this month.",
         "all": "All changes",
         "found": "Found",
@@ -236,7 +246,9 @@ export const STRINGS = {
         "kind": {
           "changed": "Edited",
           "deleted": "Deleted in Infogater",
-          "restored": "Restored in Infogater"
+          "restored": "Restored in Infogater",
+          "added": "Typed into Infogater",
+          "missing": "On a reader, not in Infogater"
         },
         "field": {
           "employee_id": "Employee",
